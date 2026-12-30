@@ -187,9 +187,12 @@ const own=(k,c,id)=>(c==='d'?k:c)+':'+id, SLOTS=['c','f','w','d'];
 const skinText=(k,q)=>SLOTS.map(c=>item(k,c,q?.[c])[0]).join('.');            // 순위에 함께 저장하는 형태: sky.base.gold.taxi
 const readSkin=(k,v)=>{const a=typeof v==='string'?v.split('.'):[];return Object.fromEntries(SLOTS.map((c,i)=>[c,item(k,c,a[i])[0]]))};
 const WALLET='space-jump-car-wallet', wallet={coins:0,owned:[],wear:{}};
-try{const w=JSON.parse(localStorage.getItem(WALLET))||{};if(w.coins>0&&isFinite(w.coins))wallet.coins=Math.floor(w.coins);if(Array.isArray(w.owned))wallet.owned=w.owned.filter(x=>typeof x==='string');wallet.wear=w.wear||{}}catch(e){}
+/* 로그인을 쓸 수 있는 곳에서는 게스트의 코인을 저장하지 않는다. 방금 한 판의 코인만 들고 있다가 로그인하면 계정에 넣는다 */
+const accounts=!!FIREBASE_URL&&!!FIREBASE_APP&&!window.claude?.use;
+if(!accounts)try{const w=JSON.parse(localStorage.getItem(WALLET))||{};if(w.coins>0&&isFinite(w.coins))wallet.coins=Math.floor(w.coins);if(Array.isArray(w.owned))wallet.owned=w.owned.filter(x=>typeof x==='string');wallet.wear=w.wear||{}}catch(e){}
 for(const k in RIDES)wallet.wear[k]=readSkin(k,SLOTS.map(c=>wallet.wear[k]?.[c]).join('.'));
-const saveWallet=()=>{ if(user)return syncWallet(); try{localStorage.setItem(WALLET,JSON.stringify(wallet))}catch(e){} };
+const saveWallet=()=>{ if(user)return syncWallet(); if(accounts)return; try{localStorage.setItem(WALLET,JSON.stringify(wallet))}catch(e){} };
+const isGuest=()=>accounts&&!user, shopText=()=>isGuest()?'상점':'상점 · 코인 '+wallet.coins+'개';
 let user=null, token=async()=>'';                        // user: 로그인한 사람 {uid, nick}
 const has=(k,c,id)=>id==='base'||wallet.owned.includes(own(k,c,id));
 let got=0;                                               // 이번 판에 먹은 코인
@@ -344,25 +347,25 @@ function syncWallet(){
     synced=copyOf(next); store(LATE,null); setWallet({coins:next.coins+later,owned:[...new Set(next.owned.concat(wallet.owned))],wear:JSON.parse(JSON.stringify(moved))}); refresh();
   })().catch(e=>console.warn(e)).finally(()=>{syncing=null; if(user===who&&synced&&!recall(LATE))syncWallet();});
 }
-function refresh(){ account(); if(mode==='title'){$('shop').textContent='상점 · 코인 '+wallet.coins+'개';for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v])} if(mode==='shop')paintShop(); }
+function refresh(){ account(); if(mode==='title'){$('shop').textContent=shopText();for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v])} if(mode==='shop')paintShop(); }
 function account(){
   const can=cloud&&!!FIREBASE_APP; $('acct').hidden=!can||!(mode==='title'||mode==='over'||mode==='shop'); if(!can)return;
   $('login').hidden=!!user; $('logout').hidden=$('rename').hidden=!user||mode!=='title'; if(!user||mode!=='title')$('nform').hidden=true;
-  $('who').textContent=user?(user.nick?user.nick+' 님으로 로그인했습니다.':'로그인했습니다. 첫 기록을 등록할 때 아이디를 정하세요.'):wallet.coins||wallet.owned.length?'게스트입니다. 로그인하면 코인 '+wallet.coins+'개와 스킨이 계정에 안전하게 저장됩니다.':'게스트로 플레이 중입니다. 로그인하면 코인과 스킨이 계정에 저장됩니다.';
+  $('who').textContent=user?(user.nick?user.nick+' 님으로 로그인했습니다.':'로그인했습니다. 첫 기록을 등록할 때 아이디를 정하세요.'):wallet.coins?'이번 판에 모은 코인 '+wallet.coins+'개는 지금 로그인하면 계정에 저장됩니다. 새 판을 시작하면 사라집니다.':'게스트로 플레이 중입니다. 로그인하면 코인을 모아 스킨을 살 수 있습니다.';
 }
 async function enter(u){
-  if(user?.uid===u.uid)return; const me={uid:u.uid,nick:''}; token=()=>u.getIdToken(); user=me; synced=null; const guest=copyOf(wallet);
+  if(user?.uid===u.uid)return; const me={uid:u.uid,nick:''}; token=()=>u.getIdToken(); user=me; synced=null; const guest=copyOf(wallet), old=recall(WALLET)?tidy(recall(WALLET)):null;   // old: 예전 버전에서 게스트로 저장해 둔 것
   try{
     const a=await readAccount(); if(user!==me)return; const base=a.wallet||tidy(null), late=recall(LATE), extra=late?.uid===u.uid?late:null;
     // 게스트로 모은 코인과 스킨을 계정으로 옮긴다
-    const next=tidy({coins:base.coins+guest.coins+(extra?extra.add||0:0),owned:base.owned.concat(guest.owned,extra?.owned||[]),wear:extra?.wear||(a.wallet?base.wear:guest.wear)});
+    const next=tidy({coins:base.coins+guest.coins+(old?old.coins:0)+(extra?extra.add||0:0),owned:base.owned.concat(old?.owned||[],extra?.owned||[]),wear:extra?.wear||(a.wallet?base.wear:(old||guest).wear)});
     if(!a.wallet||JSON.stringify(next)!==JSON.stringify(base))await writeAccount('/wallet',JSON.stringify(next));
     if(user!==me)return; const more=Math.max(0,wallet.coins-guest.coins);
     store(WALLET,null); store(LATE,null); synced=copyOf(next); me.nick=a.nick; setWallet({...copyOf(next),coins:next.coins+more}); if(me.nick)$('nick').value=me.nick;
-    if(mode!=='play')note(guest.coins||guest.owned.length?'게스트로 모은 코인과 스킨을 계정으로 옮겼습니다.':''); refresh();
+    if(mode!=='play'){const c=guest.coins+(old?old.coins:0);note(old?.owned.length?'게스트로 모은 코인 '+c+'개와 스킨을 계정에 저장했습니다.':c?'코인 '+c+'개를 계정에 저장했습니다.':'');} refresh();
   }catch(e){ console.warn(e); if(user===me){user=null;synced=null;token=async()=>'';firebase.auth().signOut().catch(()=>{});note('계정 정보를 불러오지 못해 게스트로 계속합니다. Firebase 규칙이 새 것으로 게시됐는지 확인해 주세요.');account()} }
 }
-function leave(){ if(!user)return; user=null; synced=null; token=async()=>''; setWallet(tidy(recall(WALLET))); refresh(); }
+function leave(){ if(!user)return; user=null; synced=null; token=async()=>''; setWallet(tidy(null)); refresh(); }
 const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>no(Error('load '+u));document.head.append(e)});
 let sdk=null;
 function loadLogin(){ return sdk=sdk||(async()=>{ const v='https://www.gstatic.com/firebasejs/10.12.2/firebase-'; await script(v+'app-compat.js'); await script(v+'auth-compat.js'); firebase.initializeApp(FIREBASE_APP); firebase.auth().languageCode='ko'; firebase.auth().onAuthStateChanged(u=>u?enter(u):leave()); })().catch(e=>{sdk=null;throw e}); }
@@ -395,11 +398,12 @@ let sRide='car', sSlot='c', sPick='base', sNote='';
 function openShop(){ mode='shop'; sRide=ride; sSlot='c'; sPick=wallet.wear[ride].c; sNote=''; $('head').textContent='상점'; screen('shop'); $('cover').scrollTop=0; paintShop(); }
 function paintShop(){
   const w=wallet.wear[sRide], it=item(sRide,sSlot,sPick), mineIt=has(sRide,sSlot,sPick), on=w[sSlot]===sPick;
-  $('say').textContent='가진 코인 '+wallet.coins+'개. 겉모습만 바뀌고 성능은 그대로입니다.';
+  $('say').textContent=isGuest()?'스킨은 자유롭게 구경하고, 로그인하면 살 수 있습니다. 겉모습만 바뀌고 성능은 그대로입니다.':'가진 코인 '+wallet.coins+'개. 겉모습만 바뀌고 성능은 그대로입니다.';
   for(const b of $('stabs').children)b.setAttribute('aria-pressed',b.dataset.v===sRide);
   $('spic').src=pic(sRide,{...w,[sSlot]:sPick,showFire:sSlot==='f'}); $('sname').textContent=slot(sRide,sSlot).name+' · '+it[1];
   $('buy').disabled=on||!mineIt&&wallet.coins<it[2]; $('buy').textContent=on?'장착 중':mineIt?'장착하기':'코인 '+it[2]+'개로 구매';
-  $('smsg').textContent=sNote||(!mineIt&&wallet.coins<it[2]?'코인이 '+(it[2]-wallet.coins)+'개 부족합니다.':'');
+  if(isGuest()&&!mineIt){$('buy').disabled=false;$('buy').textContent='로그인하고 구매하기'}
+  $('smsg').textContent=sNote||(isGuest()?(mineIt?'':'값은 코인 '+it[2]+'개입니다.'):!mineIt&&wallet.coins<it[2]?'코인이 '+(it[2]-wallet.coins)+'개 부족합니다.':'');
   $('items').replaceChildren(...SLOTS.flatMap(c=>{ const h=document.createElement('h2'),d=document.createElement('div'); h.textContent=slot(sRide,c).name;
     d.append(...slot(sRide,c).list.map(x=>{const b=document.createElement('button'),sm=document.createElement('small'),o=has(sRide,c,x[0]),e=w[c]===x[0]; b.type='button'; b.setAttribute('aria-pressed',c===sSlot&&x[0]===sPick); if(e)b.className='on';
       if(x[3]!=null){const u=document.createElement('u');u.style.background=x[0]==='rainbow'?'linear-gradient(90deg,#ff5a5a,#ffd766,#5fd0a5,#4db4e6)':'#'+x[3].toString(16).padStart(6,'0');b.append(u)}
@@ -407,6 +411,7 @@ function paintShop(){
     return[h,d]}));
 }
 function buy(){
+  if(isGuest()&&!has(sRide,sSlot,sPick)){$('buy').blur();return login();}
   const it=item(sRide,sSlot,sPick);
   if(!has(sRide,sSlot,sPick)){ if(wallet.coins<it[2])return; wallet.coins-=it[2]; wallet.owned.push(own(sRide,sSlot,sPick)); sNote='구매해서 바로 장착했습니다.'; beep(660,1320,.2); } else sNote='장착했습니다.';
   wallet.wear[sRide][sSlot]=sPick; saveWallet(); dress(); paintShop();
@@ -432,7 +437,7 @@ function finish(){
   ranks.push(last_); ranks.sort((a,b)=>b.t-a.t); const first=myBest()===last_; ranks=Object.keys(RIDES).flatMap(k=>ranks.filter(r=>kindOf(r)===k).slice(0,10)).sort((a,b)=>b.t-a.t); keep();
   mode='over'; mine=null; sent=false; tab=ride; saveWallet(); best(); note(''); screen('over'); if(cloud)connect();
   $('send').disabled=false;
-  $('score').textContent=fmt(t); $('say').textContent=V.name+(first?', 내 최고 기록입니다!':', 내 최고 기록은 '+fmt(myBest().t)+'입니다.')+(got?' 코인 '+got+'개를 얻어 모두 '+wallet.coins+'개입니다.':'');
+  $('score').textContent=fmt(t); $('say').textContent=V.name+(first?', 내 최고 기록입니다!':', 내 최고 기록은 '+fmt(myBest().t)+'입니다.')+(got&&!isGuest()?' 코인 '+got+'개를 얻어 모두 '+wallet.coins+'개입니다.':'');
   $('go').textContent='다시 달리기'; $('cover').hidden=false; $('cover').scrollTop=0; $('pad').hidden=true; overAt=performance.now(); paint();
   if(cloud&&user?.nick){$('nick').value=user.nick;$('save').hidden=true;submit();}   // 로그인한 사람은 내 아이디로 자동 등록
   setTimeout(()=>{if(mode==='over'&&!sent){$('nick').focus({preventScroll:true});$('nick').select()}},350);
@@ -485,7 +490,7 @@ function screen(m){ setTimeout(account,0); const h=(id,on)=>{$(id).hidden=!on};
   $('card').classList.toggle('wide',m==='title'||m==='ranks'||m==='shop'); }
 function choose(k){ if(!RIDES[k])return; ride=k; V=RIDES[k]; tab=k; try{localStorage.setItem('space-jump-car-ride',k)}catch(e){}
   for(const b of $('pick').children)b.setAttribute('aria-checked',b.dataset.v===k); useModel(); if(mode==='title'){reset();paint()} best(); }
-function toTitle(){ saveWallet(); mode='title'; note(''); $('head').textContent='우주 점프카'; $('say').textContent='탈것을 고르고, 발판에서 떨어지지 말고 최대한 오래 달리세요. 순위는 탈것마다 따로 매깁니다.'; $('go').textContent='출발 (스페이스)'; screen('title'); choose(ride); $('shop').textContent='상점 · 코인 '+wallet.coins+'개'; for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v]); $('cover').scrollTop=0; $('nick').blur(); }
+function toTitle(){ saveWallet(); mode='title'; note(''); $('head').textContent='우주 점프카'; $('say').textContent='탈것을 고르고, 발판에서 떨어지지 말고 최대한 오래 달리세요. 순위는 탈것마다 따로 매깁니다.'; $('go').textContent='출발 (스페이스)'; screen('title'); choose(ride); $('shop').textContent=shopText(); for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v]); $('cover').scrollTop=0; $('nick').blur(); }
 function picks(){
   $('pick').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button'),i=new Image(),n=document.createElement('b'),d=document.createElement('span');
     b.type='button';b.dataset.v=k;b.setAttribute('role','radio');i.alt='';n.textContent=v.name;d.textContent=v.desc;b.append(i,n,d);b.onclick=()=>{choose(k);b.blur()};return b}));
@@ -499,7 +504,7 @@ function picks(){
 }
 function start(){
   if(mode==='pause'){mode='play';$('head').textContent='우주 점프카';}
-  else{ if(mode==='over'&&performance.now()-overAt<450)return; reset(); mode='play'; for(const k in keys)keys[k]=0; if(pull)toast(pull<0?'핸들이 왼쪽으로 쏠립니다!':'핸들이 오른쪽으로 쏠립니다!'); }
+  else{ if(mode==='over'&&performance.now()-overAt<450)return; if(isGuest())wallet.coins=0; reset(); mode='play'; for(const k in keys)keys[k]=0; if(pull)toast(pull<0?'핸들이 왼쪽으로 쏠립니다!':'핸들이 오른쪽으로 쏠립니다!'); }
   $('cover').hidden=true; $('purse').hidden=false; $('pad').hidden=false; $('save').hidden=true; note(''); $('go').blur(); $('nick').blur(); window.focus(); wake();
 }
 function pause(){
