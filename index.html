@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>우주 점프카</title>
-<meta name="claude:search" content="우주에서 자동차, 오토바이, 핸들이 고장난 트럭 가운데 하나를 골라 끝없이 다가오는 발판을 점프로 건너는 3D 웹게임. 방향키로 움직이고 스페이스로 점프하며, 떨어질 때까지 버틴 시간을 아이디와 함께 전체 순위에 올려 함께 겨룬다. 청록색 우주와 고리 행성, 파스텔 발판, 번개 부스터와 폭탄이 보이는 위후방 시점의 엔드리스 러너, 점프 레이싱 게임.">
+<meta name="claude:search" content="우주에서 자동차, 오토바이, 핸들이 고장난 트럭 가운데 하나를 골라 끝없이 다가오는 발판을 점프로 건너는 3D 웹게임. 방향키로 움직이고 스페이스로 점프하며, 떨어질 때까지 버틴 시간을 아이디와 함께 전체 순위에 올려 함께 겨룬다. 달리며 모은 코인으로 상점에서 탈것의 색, 불꽃, 바퀴, 장식을 꾸민다. 청록색 우주와 고리 행성, 파스텔 발판, 번개 부스터와 폭탄이 보이는 위후방 시점의 엔드리스 러너, 점프 레이싱 게임.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gothic+A1:wght@500;700&display=swap">
 <style>
@@ -26,11 +26,13 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #time i{font-style:normal;width:.56em;text-align:center}#time i.p{width:.28em}
 #best{font-size:16px;margin-top:2px}
 #toast{position:fixed;left:16px;right:16px;top:96px;text-align:center;font:400 clamp(26px,5vw,40px)/1.1 "Do Hyeon","Malgun Gothic",sans-serif;color:var(--sun);text-shadow:0 3px 0 #04141c;pointer-events:none}
+#purse{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font:400 24px/1 "Do Hyeon","Malgun Gothic",sans-serif}
+.coin,#purse i{display:inline-block;width:18px;height:18px;border-radius:50%;background:#ffc21a;border:3px solid #ffe79a;box-shadow:0 0 0 2px #a86d00;flex:none}
 #tools{position:fixed;top:14px;left:16px;display:flex;gap:8px}
 #tools button{min-width:44px;height:44px;padding:0 14px;border-radius:12px;background:#0b3a42cc;font-size:17px}
 </style>
 <canvas id="view" aria-label="우주 점프카 게임 화면"></canvas>
-<div id="hud"><div id="time" class="num"></div><div id="best"></div></div>
+<div id="hud"><div id="time" class="num"></div><div id="best"></div><div id="purse"><i></i><span id="got">0</span></div></div>
 <div id="toast" role="status" hidden></div>
 <div id="tools"><button id="pause">일시정지</button><button id="mute">소리 켜짐</button></div>
 
@@ -59,17 +61,35 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #tabs{display:flex;gap:6px;margin:6px 0}
 #tabs button{flex:1;height:44px;border-radius:10px;background:#124c56;font-size:17px;padding:0 4px}
 #tabs button[aria-pressed=true]{background:var(--ink);color:#0b3a42}
-#cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
-#cols section{background:#124c56;border-radius:16px;padding:12px}
-#cols img{display:block;width:100%;height:92px;object-fit:contain}
-#cols h2{text-align:center;margin:2px 0 8px;font-size:23px}
+#cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 4px}
+#cols section{background:#124c56;border-radius:16px;padding:10px}
+#cols h2{text-align:center;margin:0;font-size:22px}
 #cols ol{list-style:none;margin:0;padding:0}
-#cols li{display:grid;grid-template-columns:32px 1fr auto;gap:4px;padding:5px 4px;border-top:1px solid #1f6673;font-size:15px}
-#cols li:first-child{color:var(--sun);font-weight:700}
-#cols li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cols li span:nth-child(3){font-variant-numeric:tabular-nums}
-@media(max-width:620px){#cols{grid-template-columns:1fr;gap:8px;margin-top:0}#cols img{display:none}#cols section{padding:8px 12px}#cols h2{margin:0 0 2px;font-size:20px;text-align:left}#cols li{padding:1px 4px}}
-#show,#swap{width:100%;height:48px;margin-top:14px;border-radius:14px;background:#1a606c;font-size:19px}
+#cols li{display:grid;grid-template-columns:28px 58px 1fr;gap:4px;align-items:center;height:44px;border-top:1px solid #1f6673;font-size:14px;line-height:1.25}
+#cols li img{width:58px;height:40px;object-fit:contain}
+#cols li b,#cols li em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal}
+#cols li em{font-variant-numeric:tabular-nums}
+#cols li:first-child{display:block;height:auto;border:0;text-align:center;color:var(--sun);padding-bottom:6px;font-size:16px}
+#cols li:first-child img{width:100%;height:96px}
+@media(max-width:620px){#card{padding:18px 14px}#cols{gap:6px}#cols section{padding:8px 6px}#cols li:not(:first-child) img{display:none}#cols li{grid-template-columns:24px 1fr}#cols li:first-child img{height:62px}}
+#more{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#stabs{display:flex;gap:8px;margin-bottom:12px}
+#stabs button{flex:1;height:44px;border-radius:12px;background:#124c56;font-size:19px}
+#stabs button[aria-pressed=true]{background:var(--ink);color:#0b3a42}
+#sgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:16px}
+#look{background:#124c56;border-radius:16px;padding:12px;text-align:center;align-self:start}
+#look img{display:block;width:100%;aspect-ratio:3/2;object-fit:contain}
+#look p{margin:6px 0}#sname{font:400 21px/1.2 "Do Hyeon","Malgun Gothic",sans-serif}#smsg{font-size:14px;min-height:21px}
+#buy{width:100%;height:48px;border-radius:12px;background:var(--sun);color:#0b2a30;font-size:20px}
+#buy:disabled{background:#1f6673;color:var(--ink);cursor:default}
+#items h2{font-size:18px;margin:0 0 5px}#items div{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}
+#items button{min-height:44px;padding:4px 11px;border-radius:12px;background:#124c56;border:2px solid transparent;font:500 14px/1.25 "Gothic A1","Malgun Gothic",sans-serif;text-align:left}
+#items button small{display:block;font-size:13px;opacity:.85}
+#items button u{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid #fff6e4}
+#items button[aria-pressed=true]{border-color:var(--sun);background:#1a606c}
+#items button.on small{color:var(--sun);opacity:1}
+@media(max-width:620px){#sgrid{grid-template-columns:1fr}#look img{height:120px;aspect-ratio:auto}}
+#show,#shop,#swap{width:100%;height:48px;margin-top:14px;border-radius:14px;background:#1a606c;font-size:19px}
 #save{display:grid;grid-template-columns:1fr auto;gap:6px 8px;margin:0 0 16px}
 #save label{grid-column:1/-1}
 #nick{height:48px;width:100%;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:#0b2a30;padding:0 12px;font:700 17px "Gothic A1","Malgun Gothic",sans-serif;user-select:text;-webkit-user-select:text}
@@ -107,7 +127,11 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 <div id="ranks" hidden><h2 id="rtitle">순위</h2><div id="tabs" role="group" aria-label="탈것별 순위"></div><ol id="rank"></ol></div>
 <p id="note" role="status" hidden></p>
 <button id="go" disabled>불러오는 중</button>
-<button id="show" hidden>랭킹 보기</button>
+<div id="more" hidden><button id="show">랭킹 보기</button><button id="shop">상점</button></div>
+<div id="store" hidden>
+<div id="stabs" role="group" aria-label="꾸밀 탈것"></div>
+<div id="sgrid"><div id="look"><img id="spic" alt=""><p id="sname"></p><button id="buy"></button><p id="smsg" role="status"></p></div><div id="items"></div></div>
+</div>
 <div id="top" hidden><div id="cols"></div></div>
 <button id="swap" hidden>메인화면으로</button>
 </div></div>
@@ -138,6 +162,26 @@ const RIDES={
 let ride='car', V=RIDES.car, pull=0;                     // pull: 이번 판에 쏠리는 방향 (-1 왼쪽, 1 오른쪽)
 try{const v=localStorage.getItem('space-jump-car-ride');if(RIDES[v]){ride=v;V=RIDES[v]}}catch(e){}
 
+/* ---------- 코인과 스킨 (겉모습만 바뀌고 성능·판정은 그대로) ----------
+   [아이디, 이름, 값, 색] / 칸: c 차체 색, f 점프 불꽃, w 바퀴, d 탈것 전용 */
+const SHOP={
+  c:{name:'차체 색',list:[['base','기본',0,null],['sky','하늘',50,0x4db4e6],['mint','민트',50,0x5fd0a5],['pink','핑크',80,0xff8fb5],['black','무광 검정',150,0x2c3338],['gold','황금',600,0xf2b61c]]},
+  f:{name:'점프 불꽃',list:[['base','기본',0,0xffe27a],['blue','파랑',60,0x6fd6ff],['pink','분홍',60,0xff8fd0],['green','초록',60,0x8df07a],['rainbow','무지개',400,0xffffff]]},
+  w:{name:'바퀴',list:[['base','기본',0,0xfff6e4],['red','빨강',60,0xf0432e],['mint','민트',60,0x5fd0a5],['gold','금색',200,0xffc21a]]},
+  d:{car:{name:'지붕 장식',list:[['base','없음',0],['surf','서핑보드',150],['taxi','택시 표시등',200],['police','경광등',300]]},
+     bike:{name:'라이더 장식',list:[['base','없음',0],['box','배달통',150],['ears','고양이 귀 헬멧',200],['cape','휘날리는 망토',300]]},
+     truck:{name:'뒤쪽 문구',list:[['base','핸들 고장',0],['novice','초보운전',100],['monday','월요일',100],['home','퇴근 중',150],['light','과적 아님',150],['help','살려주세요',200]]}}};
+const slot=(k,c)=>c==='d'?SHOP.d[k]:SHOP[c], item=(k,c,id)=>slot(k,c).list.find(x=>x[0]===id)||slot(k,c).list[0];
+const own=(k,c,id)=>(c==='d'?k:c)+':'+id, SLOTS=['c','f','w','d'];
+const skinText=(k,q)=>SLOTS.map(c=>item(k,c,q?.[c])[0]).join('.');            // 순위에 함께 저장하는 형태: sky.base.gold.taxi
+const readSkin=(k,v)=>{const a=typeof v==='string'?v.split('.'):[];return Object.fromEntries(SLOTS.map((c,i)=>[c,item(k,c,a[i])[0]]))};
+const WALLET='space-jump-car-wallet', wallet={coins:0,owned:[],wear:{}};
+try{const w=JSON.parse(localStorage.getItem(WALLET))||{};if(w.coins>0&&isFinite(w.coins))wallet.coins=Math.floor(w.coins);if(Array.isArray(w.owned))wallet.owned=w.owned.filter(x=>typeof x==='string');wallet.wear=w.wear||{}}catch(e){}
+for(const k in RIDES)wallet.wear[k]=readSkin(k,SLOTS.map(c=>wallet.wear[k]?.[c]).join('.'));
+const saveWallet=()=>{try{localStorage.setItem(WALLET,JSON.stringify(wallet))}catch(e){}};
+const has=(k,c,id)=>id==='base'||wallet.owned.includes(own(k,c,id));
+let got=0;                                               // 이번 판에 먹은 코인
+
 /* ---------- 게임 상태 ---------- */
 const keys={left:0,right:0,up:0,down:0,jump:0};
 let mode='title', t=0, scroll=0, plats=[], idx=0, last=null, deadT=0, ground=0, boost=0, blast=null;
@@ -148,7 +192,10 @@ const baseSpeed=s=>SPEED0+SPEED_UP*(1-Math.exp(-s/SPEED_T)), speedAt=s=>baseSpee
 function addPlat(o){ const p=Object.assign({amp:0,om:0,ph:0,dip:0},o); plats.push(p); show(p); return p; }
 // 이 거리에 도착할 예상 시각
 function arrive(z){let q=t,s=scroll;while(s<z-OFF_MAX){s+=speedAt(q)*.02;q+=.02}return q}
+function addCoins(p,list){ p.coins=(p.coins||[]).concat(list.map(c=>showCoin(c))); }
+const coinX=c=>c.on?cx(c.on)+c.x:c.x;
 function nextPlat(){
+  const from=last;
   idx++;
   const d=1-Math.exp(-idx/HARD), S=speedAt(last.at||0);
   let w=rnd(4.6,5.4)-d*3.4; const len=S*rnd(.6,.85)*(1-.42*d);
@@ -167,14 +214,18 @@ function nextPlat(){
   if(kind){const side=Math.random()<.5?-1:1;p.it={kind,dx:side*(w/2-.85),z:p.z0+len*rnd(.45,.7),hit:false};showItem(p.it);}
   if(Math.random()<.45){
     const sw=rnd(2.6,4), side=p.x>3?-1:p.x<-3?1:Math.random()<.5?-1:1, sl=len*rnd(.45,.8), s0=p.z0+rnd(0,len-sl);
-    addPlat({x:p.x+side*(w/2+sw/2+amp+rnd(1.4,3.5)),y:p.y+rnd(-.6,.6),w:sw,z0:s0,z1:s0+sl});
+    const q=addPlat({x:p.x+side*(w/2+sw/2+amp+rnd(1.4,3.5)),y:p.y+rnd(-.6,.6),w:sw,z0:s0,z1:s0+sl});
+    // 위험한 곁길에는 코인을 줄지어 놓는다
+    addCoins(q,[0,1,2,3].map(n=>({on:q,x:0,y:q.y+.75,z:q.z0+sl*(.2+n*.2)})));
   }
+  // 발판 사이 점프 길에 포물선으로 3개
+  addCoins(p,[.2,.5,.8].map(f=>({x:from.x+(p.x-from.x)*f,y:from.y+(p.y-from.y)*f+1.4+2.8*f*(1-f),z:from.z1+gap*f})));
   last=p;
 }
 const cx=p=>p.x+(p.amp?Math.sin(t*p.om+p.ph)*p.amp:0);
 
 function reset(){
-  plats.forEach(hide); plats=[]; idx=0; t=0; scroll=0; ground=0; deadT=0; boost=0; blast=null; $('toast').hidden=true;
+  plats.forEach(hide); plats=[]; idx=0; t=0; scroll=0; ground=0; deadT=0; boost=0; blast=null; $('toast').hidden=true; got=0; $('got').textContent=0;
   Object.assign(car,{x:0,y:0,off:0,vx:0,vy:0,vo:0,air:0,buf:0,spin:0,crash:false,squash:0});
   last=addPlat({main:true,x:0,y:0,w:7,z0:-16,z1:30*V.speed,at:1.35}); car.on=last; pull=V.drift?(Math.random()<.5?-1:1):0;
   while(last.z1<AHEAD)nextPlat();
@@ -210,6 +261,7 @@ function step(dt){
     }
   }
   if(car.on)ground=car.on.y;
+  for(const p of plats)if(p.coins)for(const c of p.coins)if(!c.hit&&Math.abs(z-c.z)<1.5*V.speed+.4&&Math.abs(car.x-coinX(c))<1.35&&Math.abs(car.y+.6-c.y)<1.7){c.hit=true;got++;wallet.coins++;beep(980,1560,.09);$('got').textContent=got;}
   for(const p of plats){ const i=p.it; if(!i||i.hit)continue;
     if(Math.abs(z-i.z)<1.7&&Math.abs(car.x-cx(p)-i.dx)<V.hit&&car.y>p.y-.4&&car.y<p.y+1.25){
       i.hit=true;
@@ -237,7 +289,7 @@ let tab=ride, board=[], cloud=!!FIREBASE_URL&&!window.claude?.use, shared='wait'
 const MAXRUNS=60, clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,12);
 const good=r=>r&&typeof r.t==='number'&&r.t>0&&r.t<3600&&clean(r.n);
 const note=m=>{$('note').textContent=m||'';$('note').hidden=!m};
-function rows(k=tab){ return (shared==='on'?board:ranks.map(r=>({n:clean(r.n)||'이름 없음',t:r.t,v:kindOf(r),u:'me'}))).filter(r=>r.v===k); }
+function rows(k=tab){ return (shared==='on'?board:ranks.map(r=>({n:clean(r.n)||'이름 없음',t:r.t,v:kindOf(r),u:'me',s:r.s}))).filter(r=>r.v===k); }
 function paint(){
   const over=mode==='over', all=rows(), top=over?10:3, at=mine&&mine.v===tab?all.findIndex(r=>r.n===mine.n&&r.t===mine.t&&(shared!=='on'||r.u===uid)):-1;
   $('rtitle').textContent=(shared==='on'?'전체 순위':shared==='wait'?'순위 불러오는 중':'이 브라우저 순위')+(over?'':' · '+RIDES[tab].tab);
@@ -254,17 +306,38 @@ const fbKey=n=>encodeURIComponent(encodeURIComponent(n).replace(/\./g,'%2E'));
 const wait=ms=>typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
 async function fbLoad(){
   const parts=await Promise.all(Object.keys(RIDES).map(async v=>{const q=await fetch(fbUrl(v,'?orderBy="t"&limitToLast=200'),{signal:wait(9000)});if(!q.ok)throw Error('Firebase '+q.status);
-    return Object.values(await q.json()||{}).filter(good).map(r=>({n:clean(r.n),t:r.t,v,u:'fb'}))}));
+    return Object.values(await q.json()||{}).filter(good).map(r=>({n:clean(r.n),t:r.t,v,u:'fb',s:r.s}))}));
   uid='fb'; board=parts.flat().sort((a,b)=>b.t-a.t); shared='on'; paint();
 }
 /* 랭킹 화면: 탈것 세 종류의 1~5위를 나란히 */
 function paintTop(){
   $('say').textContent=shared==='on'?'탈것별 1위부터 5위까지입니다.':shared==='wait'?'순위를 불러오는 중입니다.':'전체 순위에 연결되지 않아 이 브라우저의 기록을 보여드립니다.';
   $('cols').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{
-    const box=document.createElement('section'),i=new Image(),h=document.createElement('h2'),ol=document.createElement('ol'),list=rows(k);
-    i.alt='';i.src=pics[k];h.textContent=v.tab;
-    for(let n=0;n<5;n++){const li=document.createElement('li'),x=list[n];for(const c of [n+1+'위',x?x.n:'-',x?fmt(x.t):'']){const e=document.createElement('span');e.textContent=c;li.append(e)}ol.append(li)}
-    box.append(i,h,ol);return box}));
+    const box=document.createElement('section'),h=document.createElement('h2'),ol=document.createElement('ol'),list=rows(k); h.textContent=v.tab;
+    for(let n=0;n<5;n++){const li=document.createElement('li'),x=list[n],no=document.createElement('span'),i=new Image(),t=document.createElement('div'),a=document.createElement('b'),e=document.createElement('em');
+      no.textContent=n+1+'위';i.alt='';if(x||!n)i.src=pic(k,readSkin(k,x?.s));else i.style.visibility='hidden';if(!x&&!n)i.style.opacity=.3;a.textContent=x?(n?'':'1위 ')+x.n:n?'-':'1위 비어 있음';e.textContent=x?fmt(x.t):'';t.append(a,e);n?li.append(no,i,t):li.append(i,t);ol.append(li)}
+    box.append(h,ol);return box}));
+}
+/* ---------- 상점 ---------- */
+let sRide='car', sSlot='c', sPick='base', sNote='';
+function openShop(){ mode='shop'; sRide=ride; sSlot='c'; sPick=wallet.wear[ride].c; sNote=''; $('head').textContent='상점'; screen('shop'); $('cover').scrollTop=0; paintShop(); }
+function paintShop(){
+  const w=wallet.wear[sRide], it=item(sRide,sSlot,sPick), mineIt=has(sRide,sSlot,sPick), on=w[sSlot]===sPick;
+  $('say').textContent='가진 코인 '+wallet.coins+'개. 겉모습만 바뀌고 성능은 그대로입니다.';
+  for(const b of $('stabs').children)b.setAttribute('aria-pressed',b.dataset.v===sRide);
+  $('spic').src=pic(sRide,{...w,[sSlot]:sPick,showFire:sSlot==='f'}); $('sname').textContent=slot(sRide,sSlot).name+' · '+it[1];
+  $('buy').disabled=on||!mineIt&&wallet.coins<it[2]; $('buy').textContent=on?'장착 중':mineIt?'장착하기':'코인 '+it[2]+'개로 구매';
+  $('smsg').textContent=sNote||(!mineIt&&wallet.coins<it[2]?'코인이 '+(it[2]-wallet.coins)+'개 부족합니다.':'');
+  $('items').replaceChildren(...SLOTS.flatMap(c=>{ const h=document.createElement('h2'),d=document.createElement('div'); h.textContent=slot(sRide,c).name;
+    d.append(...slot(sRide,c).list.map(x=>{const b=document.createElement('button'),sm=document.createElement('small'),o=has(sRide,c,x[0]),e=w[c]===x[0]; b.type='button'; b.setAttribute('aria-pressed',c===sSlot&&x[0]===sPick); if(e)b.className='on';
+      if(x[3]!=null){const u=document.createElement('u');u.style.background=x[0]==='rainbow'?'linear-gradient(90deg,#ff5a5a,#ffd766,#5fd0a5,#4db4e6)':'#'+x[3].toString(16).padStart(6,'0');b.append(u)}
+      b.append(x[1]); sm.textContent=e?'장착 중':o?'보유':x[2]+'코인'; b.append(sm); b.onclick=()=>{sSlot=c;sPick=x[0];sNote='';paintShop()}; return b}));
+    return[h,d]}));
+}
+function buy(){
+  const it=item(sRide,sSlot,sPick);
+  if(!has(sRide,sSlot,sPick)){ if(wallet.coins<it[2])return; wallet.coins-=it[2]; wallet.owned.push(own(sRide,sSlot,sPick)); sNote='구매해서 바로 장착했습니다.'; beep(660,1320,.2); } else sNote='장착했습니다.';
+  wallet.wear[sRide][sSlot]=sPick; saveWallet(); dress(); paintShop();
 }
 async function connect(){
   if(cloud)return fbLoad().catch(e=>{console.warn(e);if(shared!=='on'){shared='off';paint()}});
@@ -277,17 +350,17 @@ async function connect(){
     db.collection('scores').orderBy('best','desc').limit(300).onSnapshot(q=>{
       if(q.metadata.fromCache&&q.empty)return;
       clearTimeout(slow); shared='on';
-      board=q.docs.flatMap(x=>{const v=x.data()?.runs;return Array.isArray(v)?v.filter(good).map(r=>({n:clean(r.n),t:r.t,v:kindOf(r),u:x.id})):[]}).sort((a,b)=>b.t-a.t);
+      board=q.docs.flatMap(x=>{const v=x.data()?.runs;return Array.isArray(v)?v.filter(good).map(r=>({n:clean(r.n),t:r.t,v:kindOf(r),u:x.id,s:r.s})):[]}).sort((a,b)=>b.t-a.t);
       paint();
     },e=>{clearTimeout(slow);console.warn(e);off()});
   }catch(e){console.warn(e);off()}
 }
 function finish(){
-  const n=new Date(); last_={v:ride,t:Math.floor(t*100)/100,d:`${n.getFullYear()}.${n.getMonth()+1}.${n.getDate()}`};
+  const n=new Date(); last_={s:skinText(ride,wallet.wear[ride]),v:ride,t:Math.floor(t*100)/100,d:`${n.getFullYear()}.${n.getMonth()+1}.${n.getDate()}`};
   ranks.push(last_); ranks.sort((a,b)=>b.t-a.t); const first=myBest()===last_; ranks=Object.keys(RIDES).flatMap(k=>ranks.filter(r=>kindOf(r)===k).slice(0,10)).sort((a,b)=>b.t-a.t); keep();
-  mode='over'; mine=null; sent=false; tab=ride; best(); note(''); screen('over'); if(cloud)connect();
+  mode='over'; mine=null; sent=false; tab=ride; saveWallet(); best(); note(''); screen('over'); if(cloud)connect();
   $('send').disabled=false;
-  $('score').textContent=fmt(t); $('say').textContent=V.name+(first?', 내 최고 기록입니다!':', 내 최고 기록은 '+fmt(myBest().t)+'입니다.');
+  $('score').textContent=fmt(t); $('say').textContent=V.name+(first?', 내 최고 기록입니다!':', 내 최고 기록은 '+fmt(myBest().t)+'입니다.')+(got?' 코인 '+got+'개를 얻어 모두 '+wallet.coins+'개입니다.':'');
   $('go').textContent='다시 달리기'; $('cover').hidden=false; $('cover').scrollTop=0; $('pad').hidden=true; overAt=performance.now(); paint();
   setTimeout(()=>{if(mode==='over'&&!sent){$('nick').focus({preventScroll:true});$('nick').select()}},350);
 }
@@ -304,7 +377,7 @@ async function submit(){
       const q=await fetch(fbUrl(run.v+'/'+fbKey(n)),{signal:wait(9000)}); if(!q.ok)throw Error('Firebase '+q.status);
       const had=await q.json();
       if(good(had)&&had.t>=run.t){shown={n,t:had.t,v:run.v};msg=n+' 아이디의 최고 기록 '+fmt(had.t)+'이 유지됩니다.'}
-      else{const w=await fetch(fbUrl(run.v+'/'+fbKey(n)),{method:'PUT',body:JSON.stringify({n,t:run.t,d:run.d}),signal:wait(9000)}); if(!w.ok)throw Error('Firebase '+w.status)}
+      else{const put=b=>fetch(fbUrl(run.v+'/'+fbKey(n)),{method:'PUT',body:JSON.stringify(b),signal:wait(9000)}); let w=await put({n,t:run.t,d:run.d,s:run.s}); if(!w.ok)w=await put({n,t:run.t,d:run.d}); if(!w.ok)throw Error('Firebase '+w.status)}
       await fbLoad();
     }catch(e){console.warn(e);if(last_===run&&mode==='over'){sent=false;$('send').disabled=false;note('등록하지 못했습니다. 잠시 후 등록을 다시 눌러 주세요.')}return}
   }else   if(shared==='on'&&uid){
@@ -313,9 +386,9 @@ async function submit(){
       const runs=(Array.isArray(old.runs)?old.runs:[]).filter(good).map(r=>({...r})), had=runs.find(r=>r.n===n&&kindOf(r)===run.v);
       if(had&&had.t>=run.t){shown={n,t:had.t,v:run.v};msg=n+' 아이디의 최고 기록 '+fmt(had.t)+'이 유지됩니다.'}
       else{
-        if(had){had.t=run.t;had.d=run.d}else runs.push({n,t:run.t,d:run.d,v:run.v});
+        if(had){had.t=run.t;had.d=run.d;had.s=run.s}else runs.push({n,t:run.t,d:run.d,v:run.v,s:run.s});
         runs.sort((a,b)=>b.t-a.t); await ref.set({best:runs[0].t,runs:runs.slice(0,MAXRUNS)});
-        board=board.filter(r=>!(r.u===uid&&r.n===n&&r.v===run.v)).concat({n,t:run.t,v:run.v,u:uid}).sort((a,b)=>b.t-a.t);
+        board=board.filter(r=>!(r.u===uid&&r.n===n&&r.v===run.v)).concat({n,t:run.t,v:run.v,u:uid,s:run.s}).sort((a,b)=>b.t-a.t);
       }
     }catch(e){ console.warn(e);
       if(last_===run&&mode==='over'){ if(e?.code==='invalid_argument'){note('이 링크에서는 보기만 할 수 있어 전체 순위에 등록되지 않았습니다. 게임을 공유한 분께 참여자 권한을 요청해 주세요.')}
@@ -333,22 +406,26 @@ $('save').onsubmit=e=>{e.preventDefault();submit()};
 try{$('nick').value=localStorage.getItem(KEY+'-nick')||''}catch(e){}
 let overAt=0;
 function screen(m){ const h=(id,on)=>{$(id).hidden=!on};
-  h('head',m!=='over');h('keys',m==='title'||m==='pause');h('show',m==='title');h('top',m==='ranks');h('go',m!=='ranks');h('score',m==='over');h('save',m==='over');h('swap',m!=='title');h('pick',m==='title');if(m==='pause')h('ranks',false);
-  $('card').classList.toggle('wide',m==='title'||m==='ranks'); }
+  h('head',m!=='over');h('keys',m==='title'||m==='pause');h('more',m==='title');h('store',m==='shop');h('purse',m==='pause'||m==='over');h('top',m==='ranks');h('go',m!=='ranks'&&m!=='shop');h('score',m==='over');h('save',m==='over');h('swap',m!=='title');h('pick',m==='title');if(m==='pause')h('ranks',false);
+  $('card').classList.toggle('wide',m==='title'||m==='ranks'||m==='shop'); }
 function choose(k){ if(!RIDES[k])return; ride=k; V=RIDES[k]; tab=k; try{localStorage.setItem('space-jump-car-ride',k)}catch(e){}
   for(const b of $('pick').children)b.setAttribute('aria-checked',b.dataset.v===k); useModel(); if(mode==='title'){reset();paint()} best(); }
-function toTitle(){ mode='title'; note(''); $('head').textContent='우주 점프카'; $('say').textContent='탈것을 고르고, 발판에서 떨어지지 말고 최대한 오래 달리세요. 순위는 탈것마다 따로 매깁니다.'; $('go').textContent='출발 (스페이스)'; screen('title'); choose(ride); $('cover').scrollTop=0; $('nick').blur(); }
+function toTitle(){ saveWallet(); mode='title'; note(''); $('head').textContent='우주 점프카'; $('say').textContent='탈것을 고르고, 발판에서 떨어지지 말고 최대한 오래 달리세요. 순위는 탈것마다 따로 매깁니다.'; $('go').textContent='출발 (스페이스)'; screen('title'); choose(ride); $('shop').textContent='상점 · 코인 '+wallet.coins+'개'; for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v]); $('cover').scrollTop=0; $('nick').blur(); }
 function picks(){
   $('pick').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button'),i=new Image(),n=document.createElement('b'),d=document.createElement('span');
-    b.type='button';b.dataset.v=k;b.setAttribute('role','radio');i.alt='';i.src=pics[k];n.textContent=v.name;d.textContent=v.desc;b.append(i,n,d);b.onclick=()=>{choose(k);b.blur()};return b}));
+    b.type='button';b.dataset.v=k;b.setAttribute('role','radio');i.alt='';n.textContent=v.name;d.textContent=v.desc;b.append(i,n,d);b.onclick=()=>{choose(k);b.blur()};return b}));
   $('tabs').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button');b.type='button';b.dataset.v=k;b.textContent=v.tab;b.onclick=()=>{tab=k;paint()};return b}));
   $('swap').onclick=()=>{$('swap').blur();toTitle()};
+  $('stabs').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button');b.type='button';b.dataset.v=k;b.textContent=v.tab;b.onclick=()=>{sRide=k;sSlot='c';sPick=wallet.wear[k].c;sNote='';paintShop()};return b}));
+  $('shop').onclick=()=>{$('shop').blur();openShop()}; $('buy').onclick=buy;
+  // 트럭 글씨체가 늦게 도착하면 다시 그린다
+  document.fonts?.load('58px "Do Hyeon"','핸들고장초보운전월요일퇴근중과적아님살려주세요8톤').then(f=>{if(f.length){shots={};studio=null;dress();if(mode==='title')toTitle();else if(mode==='shop')paintShop()}}).catch(()=>{});
   $('show').onclick=()=>{$('show').blur();mode='ranks';$('head').textContent='랭킹';screen('ranks');$('cover').scrollTop=0;paint();if(cloud)connect();};
 }
 function start(){
   if(mode==='pause'){mode='play';$('head').textContent='우주 점프카';}
   else{ if(mode==='over'&&performance.now()-overAt<450)return; reset(); mode='play'; for(const k in keys)keys[k]=0; if(pull)toast(pull<0?'핸들이 왼쪽으로 쏠립니다!':'핸들이 오른쪽으로 쏠립니다!'); }
-  $('cover').hidden=true; $('pad').hidden=false; $('save').hidden=true; note(''); $('go').blur(); $('nick').blur(); window.focus(); wake();
+  $('cover').hidden=true; $('purse').hidden=false; $('pad').hidden=false; $('save').hidden=true; note(''); $('go').blur(); $('nick').blur(); window.focus(); wake();
 }
 function pause(){
   if(mode!=='play')return; mode='pause'; for(const k in keys)keys[k]=0;
@@ -378,7 +455,7 @@ addEventListener('keydown',e=>{
   const k=MAP[e.code]; if(k)e.preventDefault();
   if(e.repeat)return;
   if((e.code==='Space'||e.code==='Enter')&&!$('go').disabled&&['title','over','pause'].includes(mode)){e.preventDefault();start();return;}
-  if(e.code==='Escape'&&mode==='ranks'){toTitle();return;}
+  if(e.code==='Escape'&&(mode==='ranks'||mode==='shop')){toTitle();return;}
   if(e.code==='Escape'||e.code==='KeyP'){mode==='pause'?start():pause();return;}
   if(e.code==='KeyM'){$('mute').click();return;}
   if(mode==='title'){const o=Object.keys(RIDES),n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n)choose(o[n[2]-1]);else if(k==='left'||k==='right')choose(o[(o.indexOf(ride)+(k==='left'?2:1))%3]);return;}
@@ -406,9 +483,13 @@ function show(p){ if(!R)return;
   edge.scale.set(p.w-.7,.03,.45); edge.position.set(0,.012,-L/2+.6);
   g.visible=true; p.g=g;
 }
-function hide(p){ if(p.it&&p.it.g){p.it.g.visible=false;itemPool[p.it.kind].push(p.it.g);p.it.g=null} if(p.g){p.g.visible=false;pool.push(p.g);p.g=null} }
+function hide(p){ if(p.coins)for(const c of p.coins)if(c.g){c.g.visible=false;coinPool.push(c.g);c.g=null} if(p.it&&p.it.g){p.it.g.visible=false;itemPool[p.it.kind].push(p.it.g);p.it.g=null} if(p.g){p.g.visible=false;pool.push(p.g);p.g=null} }
 
-const itemPool={boost:[],bomb:[]};
+const itemPool={boost:[],bomb:[]}, coinPool=[]; let coinGeo,coinMat,coinRim;
+function showCoin(c){ if(!R)return c; let g=coinPool.pop();
+  if(!g){ coinGeo=coinGeo||new THREE.CylinderGeometry(.42,.42,.12,20).rotateX(Math.PI/2); coinRim=coinRim||new THREE.TorusGeometry(.42,.07,8,24);
+    coinMat=coinMat||new THREE.MeshLambertMaterial({color:0xffc21a,emissive:0x7a4a00}); g=new THREE.Group(); g.add(new THREE.Mesh(coinGeo,coinMat),new THREE.Mesh(coinRim,coinMat)); scene.add(g); }
+  g.visible=true; c.g=g; return c; }
 function showItem(i){ if(!R)return; const g=itemPool[i.kind].pop()||makeItem(i.kind); g.visible=true; i.g=g; }
 function makeItem(kind){
   const g=new THREE.Group(), lam=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o)), put=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
@@ -427,26 +508,29 @@ function makeItem(kind){
   }
   scene.add(g); return g;
 }
-let puffs=[]; const models={}, pics={};
+let puffs=[]; const models={};
 function useModel(){ if(!R)return; for(const k in models)models[k].g.visible=k===ride; ({g:carG,body,wheels,flames}=models[ride]); }
 /* 뒤쪽(+z)이 카메라를 향한다 */
 function makeRide(kind){
   const g=new THREE.Group(), body=new THREE.Group(), wheels=[], flames=[]; g.add(body);
   const lam=(c,o)=>new THREE.MeshLambertMaterial(Object.assign({color:c},o)), glow=c=>new THREE.MeshBasicMaterial({color:c});
-  const red=lam(0xf0432e),cream=lam(0xfff6e4),dark=lam(0x17323a),glass=lam(0x2c6470),lamp=glow(0xffe27a),tail=glow(0xffb02e),chrome=lam(0xcfdedb);
+  const red=lam(0xf0432e),cream=lam(0xfff6e4),dark=lam(0x17323a),glass=lam(0x2c6470),lamp=glow(0xffe27a),tail=glow(0xffb02e),chrome=lam(0xcfdedb),fire=glow(0xffe27a),hub=lam(0xfff6e4); let paint=red, sign=null; const deco={};
   const put=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);body.add(o);return o};
   const box=(x,y,z,w,h,d,m)=>{const o=put(boxG,m,x,y,z);o.scale.set(w,h,d);return o};
   const ext=(pts,w,m,b=.12)=>{const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const q=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:3});q.translate(0,0,-(w-2*b)/2);q.rotateY(Math.PI/2);return put(q,m,0,0,0)};
-  const wheel=(x,z,rad,w,turn=0)=>{const o=new THREE.Group(),a=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,w,22),dark),b=new THREE.Mesh(new THREE.CylinderGeometry(rad*.5,rad*.5,w+.03,6),cream);a.rotation.z=b.rotation.z=Math.PI/2;o.add(a,b);o.position.set(x,rad,z);o.rotation.order='YXZ';o.userData.turn=turn;g.add(o);wheels.push(o)};
-  const flame=(x,y,z)=>{const f=put(new THREE.ConeGeometry(.17,.9,10),lamp,x,y,z);f.rotation.x=Math.PI;flames.push(f)};
+  const wheel=(x,z,rad,w,turn=0)=>{const o=new THREE.Group(),a=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,w,22),dark),b=new THREE.Mesh(new THREE.CylinderGeometry(rad*.5,rad*.5,w+.03,6),hub);a.rotation.z=b.rotation.z=Math.PI/2;o.add(a,b);o.position.set(x,rad,z);o.rotation.order='YXZ';o.userData.turn=turn;g.add(o);wheels.push(o)};
+  const flame=(x,y,z)=>{const f=put(new THREE.ConeGeometry(.17,.9,10),fire,x,y,z);f.rotation.x=Math.PI;flames.push(f)};
   if(kind==='car'){
     ext([[-1.15,.38],[1.2,.38],[1.22,.72],[.65,.86],[-1.1,.9],[-1.2,.7]],1.6,red);
     ext([[-.95,.95],[.55,.95],[.2,1.38],[-.72,1.38]],1.3,glass,.08);
     box(0,1.5,.26,1.24,.13,.98,cream); box(0,.42,1.32,1.62,.17,.16,chrome); box(0,.42,-1.36,1.62,.17,.16,chrome); box(0,.68,1.33,.5,.2,.03,cream);
     for(const s of [-1,1]){ box(s*.56,.72,1.32,.3,.2,.05,tail); box(s*.52,.68,-1.34,.3,.2,.05,lamp); box(s*.48,1.14,1.12,.09,.36,.09,red); flame(s*.5,-.1,.3); for(const z of [-.78,.78])wheel(s*.78,z,.36,.3); }
     box(0,1.34,1.14,1.6,.08,.36,red);
+    const board=put(new THREE.SphereGeometry(1,24,12),lam(0x5fd0a5),0,1.66,.1); board.scale.set(.36,.07,1.3); deco.surf=[board,box(0,1.72,.1,.07,.03,2.2,cream)];
+    deco.taxi=[box(0,1.72,.2,.72,.26,.3,new THREE.MeshLambertMaterial({color:0xffd766,emissive:0x8a5a00})),box(0,1.72,.2,.74,.07,.32,dark),box(-.81,.74,0,.04,.1,2,dark),box(.81,.74,0,.04,.1,2,dark)];
+    deco.police=[box(0,1.62,.2,1,.1,.34,dark),box(-.28,1.74,.2,.4,.17,.28,glow(0xff3b30)),box(.28,1.74,.2,.4,.17,.28,glow(0x3d8bff))];
   }else if(kind==='bike'){
-    const gold=lam(0xffc21a),suit=lam(0x3c7f8a),skin=lam(0xffcfa3);
+    const gold=paint=lam(0xffc21a),suit=lam(0x3c7f8a),skin=lam(0xffcfa3);
     wheel(0,-.95,.42,.17); wheel(0,.85,.42,.2);
     ext([[-.95,.62],[-.2,.42],[.55,.45],[.95,.8],[.5,1.02],[-.1,.88],[-.95,.92]],.38,gold,.07);
     box(0,.98,.42,.34,.12,.85,dark); box(0,.82,1.02,.26,.14,.06,tail); box(0,.6,1.12,.3,.2,.03,cream); box(0,1.05,-1.02,.26,.24,.16,lamp);
@@ -457,28 +541,39 @@ function makeRide(kind){
     box(0,1.24,-.74,.95,.06,.06,dark);
     const t=box(0,1.38,.22,.52,.75,.32,suit); t.rotation.x=-.22;
     put(new THREE.SphereGeometry(.3,22,16),red,0,1.98,.05); box(0,1.98,-.18,.42,.17,.2,dark); box(0,2.12,.06,.1,.32,.5,cream);
+    deco.box=[box(0,1.34,1.0,.64,.56,.56,lam(0x5fd0a5)),box(0,1.65,1.0,.68,.08,.6,cream)];
+    deco.ears=[-1,1].map(s=>{const e=put(new THREE.ConeGeometry(.12,.28,4),red,s*.17,2.32,.05);e.rotation.z=-s*.2;return e});
+    const cape=box(0,1.4,.72,.66,.05,.95,red); cape.rotation.x=.45; deco.cape=[cape];
   }else{
-    const blue=lam(0x3f86c9), sign=new THREE.MeshLambertMaterial({map:canvasTex(420,360,(c,w,h)=>{
+    const blue=paint=lam(0x3f86c9), words=t=>(c,w,h)=>{
       c.fillStyle='#fff6e4';c.fillRect(0,0,w,h);c.fillStyle='#17323a';c.fillRect(w/2-3,0,6,h-66);c.textAlign='center';c.textBaseline='middle';
-      c.save();c.translate(w/2,135);c.rotate(-.06);c.fillStyle='#ffd766';c.fillRect(-165,-62,330,124);c.fillStyle='#17323a';c.font='bold 58px "Do Hyeon","Malgun Gothic",sans-serif';c.fillText('핸들 고장',0,4);c.restore();
-      c.save();c.beginPath();c.rect(0,h-62,w,62);c.clip();for(let k=-1;k<9;k++){c.fillStyle=k%2?'#fff6e4':'#f0432e';c.beginPath();c.moveTo(k*60,h);c.lineTo(k*60+60,h);c.lineTo(k*60+110,h-62);c.lineTo(k*60+50,h-62);c.fill()}c.restore()})});
+      c.save();c.translate(w/2,135);c.rotate(-.06);c.fillStyle='#ffd766';c.fillRect(-165,-62,330,124);c.fillStyle='#17323a';c.font='bold 58px "Do Hyeon","Malgun Gothic",sans-serif';c.fillText(t,0,4);c.restore();
+      c.save();c.beginPath();c.rect(0,h-62,w,62);c.clip();for(let k=-1;k<9;k++){c.fillStyle=k%2?'#fff6e4':'#f0432e';c.beginPath();c.moveTo(k*60,h);c.lineTo(k*60+60,h);c.lineTo(k*60+110,h-62);c.lineTo(k*60+50,h-62);c.fill()}c.restore()};
+    sign=new THREE.MeshLambertMaterial({map:canvasTex(420,360,words('핸들 고장'))}); sign.userData.write=t=>{sign.map.dispose();sign.map=canvasTex(420,360,words(t))};
     const roof=new THREE.MeshLambertMaterial({map:canvasTex(300,420,(c,w,h)=>{c.fillStyle='#fff6e4';c.fillRect(0,0,w,h);c.fillStyle='#3f86c9';c.fillRect(0,0,w,46);c.fillRect(0,h-46,w,46);c.font='bold 120px "Do Hyeon","Malgun Gothic",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('8톤',w/2,h/2)})});
     const cargo=put(boxG,[cream,cream,roof,cream,sign,cream],0,1.55,.65); cargo.scale.set(2.05,1.75,3);
     box(0,.6,.3,1.5,.2,3.9,dark); ext([[1.0,.55],[2.2,.55],[2.2,1.25],[1.9,2.05],[1.0,2.05]],1.95,blue,.1);
     box(0,1.62,-2.12,1.6,.5,.1,glass).rotation.x=-.4; box(0,.5,-2.32,2,.24,.14,chrome); box(0,.5,2.2,2.0,.2,.12,chrome);
     for(const s of [-1,1]){ box(s*.8,.52,2.28,.3,.15,.05,tail); box(s*.72,.85,-2.3,.34,.2,.06,lamp); box(s*1.14,1.6,-1.9,.12,.4,.1,dark); flame(s*.6,.1,1); wheel(s*.88,-1.55,.42,.34,1); wheel(s*.88,.95,.42,.34); wheel(s*.88,1.75,.42,.34); }
   }
-  return{g,body,wheels,flames};
+  const base=paint.color.getHex(); let rainbow=false;
+  const wear=q=>{ const c=item(kind,'c',q.c),d=item(kind,'d',q.d)[0];
+    paint.color.setHex(c[3]??base); paint.emissive.setHex(c[0]==='gold'?0x5a3a00:0); fire.color.setHex(item(kind,'f',q.f)[3]); rainbow=q.f==='rainbow'; hub.color.setHex(item(kind,'w',q.w)[3]);
+    for(const n in deco)for(const m of deco[n])m.visible=n===d; if(sign)sign.userData.write(item(kind,'d',d)[1]); };
+  g.userData.tick=(now)=>{ if(rainbow)fire.color.setHSL(now*1.5%1,1,.65); if(deco.police){const a=now*6%2<1;deco.police[1].material.color.setHex(a?0xff3b30:0x5a1512);deco.police[2].material.color.setHex(a?0x14305a:0x3d8bff)} if(deco.cape)deco.cape[0].rotation.x=.4+Math.sin(now*14)*.13; };
+  wear({}); return{g,body,wheels,flames,wear};
 }
-/* 고르기 화면에 쓸 탈것 사진을 실제 모델로 찍는다 */
-function portraits(){
-  const s=new THREE.Scene(), c=new THREE.PerspectiveCamera(30,1.5,.1,50); R.setClearColor(0,0);
-  s.add(new THREE.HemisphereLight(0xeafcff,0x2a5a62,2.2)); const l=new THREE.DirectionalLight(0xfff0d8,2.4); l.position.set(-3,8,6); s.add(l);
-  R.setPixelRatio(1); R.setSize(420,280,false);
-  for(const k in models){ const g=models[k].g, far={car:6.6,bike:6.4,truck:10}[k], y={car:.8,bike:1.12,truck:1.2}[k]; scene.remove(g); s.add(g); g.visible=true; for(const f of models[k].flames)f.visible=false;
-    c.position.set(-far*.55,y+far*.38,far*.75); c.lookAt(0,y,0); R.render(s,c); pics[k]=R.domElement.toDataURL('image/png'); s.remove(g); scene.add(g); g.visible=false; }
-  R.setPixelRatio(Math.min(devicePixelRatio,2));
+/* 고르기·상점·랭킹에 쓰는 탈것 사진을 실제 모델로 찍는다 (스킨별로 한 번만) */
+let shots={}, studio=null;
+function pic(k,q){
+  const id=k+'/'+skinText(k,q); if(shots[id])return shots[id]; if(!R)return '';
+  if(!studio){ const cv=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true}),s=new THREE.Scene(); r.setPixelRatio(1); r.setSize(420,280,false); r.setClearColor(0,0);
+    s.add(new THREE.HemisphereLight(0xeafcff,0x2a5a62,2.2)); const l=new THREE.DirectionalLight(0xfff0d8,2.4); l.position.set(-3,8,6); s.add(l);
+    studio={r,s,c:new THREE.PerspectiveCamera(30,1.5,.1,50),m:{}}; for(const n in RIDES){const m=studio.m[n]=makeRide(n);m.g.visible=false;s.add(m.g)} }
+  const m=studio.m[k], far={car:6.3,bike:6.6,truck:9.6}[k], y={car:.88,bike:1.18,truck:1.2}[k]; m.wear(readSkin(k,skinText(k,q))); m.g.visible=true; for(const f of m.flames)f.visible=!!q?.showFire;
+  studio.c.position.set(-far*.55,y+far*.38,far*.75); studio.c.lookAt(0,y,0); studio.r.render(studio.s,studio.c); const u=studio.r.domElement.toDataURL('image/png'); m.g.visible=false; if(!q?.showFire)shots[id]=u; return u;
 }
+function dress(){ if(R)for(const k in models)models[k].wear(wallet.wear[k]); }
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const x=new THREE.CanvasTexture(c);x.colorSpace=THREE.SRGBColorSpace;return x}
 function build(){
   R=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:true}); R.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -514,7 +609,7 @@ function build(){
   for(const k in RIDES){models[k]=makeRide(k);models[k].g.visible=false;scene.add(models[k].g)}
   for(let i=0;i<12;i++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:[0xfff6e4,0xffb02e,0xf0432e][i%3],transparent:true}));m.visible=false;m.userData.v=[rnd(-1,1),rnd(-.1,1.2),rnd(-1,1)];scene.add(m);puffs.push(m)}
   shadow=new THREE.Mesh(new THREE.CircleGeometry(1,28),new THREE.MeshBasicMaterial({color:0x05262d,transparent:true,opacity:.45,depthWrite:false,fog:false})); shadow.rotation.x=-Math.PI/2; scene.add(shadow);
-  portraits(); useModel(); size(); addEventListener('resize',size);
+  dress(); useModel(); size(); addEventListener('resize',size);
 }
 function placeRock(m,z){m.position.set((Math.random()<.5?-1:1)*rnd(19,55),rnd(-24,16),z)}
 function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?76:60;cam.updateProjectionMatrix()}
@@ -522,11 +617,13 @@ function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let fast=0,camX=0,camY=0,prev=0,acc=0,wall=0;
 function draw(dt){
-  wall+=dt; const moving=mode==='play'?speedAt(t)+(boost>0?BOOST*V.speed:0):mode==='title'||mode==='over'||mode==='ranks'?5:mode==='dead'?4:0;
+  wall+=dt; const moving=mode==='play'?speedAt(t)+(boost>0?BOOST*V.speed:0):mode==='title'||mode==='over'||mode==='ranks'||mode==='shop'?5:mode==='dead'?4:0;
   for(const p of plats){ if(!p.g)continue; p.dip*=Math.exp(-dt*7); p.g.position.set(cx(p),p.y-(car.on===p?0:p.dip),-((p.z0+p.z1)/2-scroll));
     const i=p.it; if(i&&i.g){ i.g.visible=!i.hit; i.g.position.set(cx(p)+i.dx,p.y,-(i.z-scroll));
       if(i.kind==='boost'){i.g.children[0].rotation.y=wall*3.2;i.g.children[0].position.y=1.25+Math.sin(wall*4)*.12}
       else{i.g.children[4].scale.setScalar(.8+Math.abs(Math.sin(wall*14))*.7)} } }
+  for(const p of plats)if(p.coins)for(const c of p.coins)if(c.g){c.g.visible=!c.hit;c.g.position.set(coinX(c),c.y,-(c.z-scroll));c.g.rotation.y=wall*3+c.z*.15}
+  if(carG.userData.tick)carG.userData.tick(wall,moving);
   if(blast)blast.a+=dt;
   for(const m of puffs){ m.visible=!!blast&&blast.a<.75; if(m.visible){const a=blast.a,q=1-Math.exp(-a*7),v=m.userData.v;m.position.set(blast.x+v[0]*3.4*q,blast.y+v[1]*3.4*q,-(blast.z-scroll)+v[2]*3.4*q);m.scale.setScalar(.3+q*1.3);m.material.opacity=1-a/.75} }
   carG.position.set(car.x,car.y,-car.off);
@@ -558,7 +655,7 @@ function frame(now){
 try{
   build(); picks(); reset(); toTitle(); $('go').disabled=false; requestAnimationFrame(frame);
 }catch(e){ console.error(e); $('go').hidden=true; $('say').textContent='3D 화면을 열지 못했습니다. 새로고침하거나 브라우저의 하드웨어 가속(WebGL)을 켠 뒤 다시 시도해 주세요.'; }
-window.__game={choose,step,car,keys,press,cx,speedAt,get s(){return{mode,t,scroll,plats,last}}};
+window.__game={wallet,choose,step,car,keys,press,cx,speedAt,get s(){return{mode,t,scroll,plats,last}}};
 }
 </script>
 </body>
