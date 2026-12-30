@@ -37,7 +37,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 <style>
 #cover{position:fixed;inset:0;display:flex;padding:70px 16px 20px;overflow:auto}
 #card{width:min(420px,100%);margin:auto;background:var(--panel);border-radius:24px;padding:24px;box-shadow:0 10px 0 #04141c}
-#card.wide{width:min(760px,100%);display:flex;flex-direction:column}#card.wide #ranks{order:9;margin-top:18px}
+#card.wide{width:min(760px,100%);display:flex;flex-direction:column}
 #card h1{margin:0;font-size:46px;line-height:1.05}
 #card h2{margin:0;font-size:22px}
 #say{margin:8px 0 16px}
@@ -59,7 +59,17 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #tabs{display:flex;gap:6px;margin:6px 0}
 #tabs button{flex:1;height:44px;border-radius:10px;background:#124c56;font-size:17px;padding:0 4px}
 #tabs button[aria-pressed=true]{background:var(--ink);color:#0b3a42}
-#swap{width:100%;height:48px;margin-top:14px;border-radius:14px;background:#1a606c;font-size:19px}
+#cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
+#cols section{background:#124c56;border-radius:16px;padding:12px}
+#cols img{display:block;width:100%;height:92px;object-fit:contain}
+#cols h2{text-align:center;margin:2px 0 8px;font-size:23px}
+#cols ol{list-style:none;margin:0;padding:0}
+#cols li{display:grid;grid-template-columns:32px 1fr auto;gap:4px;padding:5px 4px;border-top:1px solid #1f6673;font-size:15px}
+#cols li:first-child{color:var(--sun);font-weight:700}
+#cols li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cols li span:nth-child(3){font-variant-numeric:tabular-nums}
+@media(max-width:620px){#cols{grid-template-columns:1fr;gap:8px;margin-top:0}#cols img{display:none}#cols section{padding:8px 12px}#cols h2{margin:0 0 2px;font-size:20px;text-align:left}#cols li{padding:1px 4px}}
+#show,#swap{width:100%;height:48px;margin-top:14px;border-radius:14px;background:#1a606c;font-size:19px}
 #save{display:grid;grid-template-columns:1fr auto;gap:6px 8px;margin:0 0 16px}
 #save label{grid-column:1/-1}
 #nick{height:48px;width:100%;border:2px solid var(--ink);border-radius:12px;background:var(--ink);color:#0b2a30;padding:0 12px;font:700 17px "Gothic A1","Malgun Gothic",sans-serif;user-select:text;-webkit-user-select:text}
@@ -97,7 +107,9 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 <div id="ranks" hidden><h2 id="rtitle">순위</h2><div id="tabs" role="group" aria-label="탈것별 순위"></div><ol id="rank"></ol></div>
 <p id="note" role="status" hidden></p>
 <button id="go" disabled>불러오는 중</button>
-<button id="swap" hidden>탈것 바꾸기</button>
+<button id="show" hidden>랭킹 보기</button>
+<div id="top" hidden><div id="cols"></div></div>
+<button id="swap" hidden>메인화면으로</button>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -121,8 +133,8 @@ const KEY='space-jump-car-ranks-hard';
    speed: 기본 속도 배율 / grip: 발판 끝을 벗어나도 버티는 폭 / hit: 아이템에 닿는 폭 / drift: 저절로 쏠리는 시작 속도 */
 const RIDES={
   car:{name:'일반 자동차',tab:'자동차',desc:'기본 속도, 기본 조작. 무난합니다.',speed:1,grip:.45,hit:1.15,drift:0,shade:[1,1.35]},
-  bike:{name:'오도방구',tab:'오도방구',desc:'얇아서 발판을 밟기 쉽지만 속도가 2배입니다.',speed:2,grip:.8,hit:.75,drift:0,shade:[.5,1.25]},
-  truck:{name:'핸들이 고장난 8톤트럭',tab:'8톤트럭',desc:'속도는 0.8배로 느리지만 한쪽으로 계속 쏠립니다.',speed:.8,grip:.55,hit:1.35,drift:1.6,shade:[1.3,2.5]}};
+  bike:{name:'오도방구',tab:'오토바이',desc:'얇아서 발판을 밟기 쉽지만 속도가 2배입니다.',speed:2,grip:.8,hit:.75,drift:0,shade:[.5,1.25]},
+  truck:{name:'핸들이 고장난 8톤트럭',tab:'트럭',desc:'속도는 0.8배로 느리지만 한쪽으로 계속 쏠립니다.',speed:.8,grip:.55,hit:1.35,drift:1.6,shade:[1.3,2.5]}};
 let ride='car', V=RIDES.car, pull=0;                     // pull: 이번 판에 쏠리는 방향 (-1 왼쪽, 1 오른쪽)
 try{const v=localStorage.getItem('space-jump-car-ride');if(RIDES[v]){ride=v;V=RIDES[v]}}catch(e){}
 
@@ -225,7 +237,7 @@ let tab=ride, board=[], cloud=!!FIREBASE_URL&&!window.claude?.use, shared='wait'
 const MAXRUNS=60, clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,12);
 const good=r=>r&&typeof r.t==='number'&&r.t>0&&r.t<3600&&clean(r.n);
 const note=m=>{$('note').textContent=m||'';$('note').hidden=!m};
-function rows(){ return (shared==='on'?board:ranks.map(r=>({n:clean(r.n)||'이름 없음',t:r.t,v:kindOf(r),u:'me'}))).filter(r=>r.v===tab); }
+function rows(k=tab){ return (shared==='on'?board:ranks.map(r=>({n:clean(r.n)||'이름 없음',t:r.t,v:kindOf(r),u:'me'}))).filter(r=>r.v===k); }
 function paint(){
   const over=mode==='over', all=rows(), top=over?10:3, at=mine&&mine.v===tab?all.findIndex(r=>r.n===mine.n&&r.t===mine.t&&(shared!=='on'||r.u===uid)):-1;
   $('rtitle').textContent=(shared==='on'?'전체 순위':shared==='wait'?'순위 불러오는 중':'이 브라우저 순위')+(over?'':' · '+RIDES[tab].tab);
@@ -233,7 +245,7 @@ function paint(){
   const list=all.slice(0,top).map((r,i)=>[r,i]); if(at>=top)list.push([all[at],at]);
   $('rank').replaceChildren(...list.map(([r,i])=>{const li=document.createElement('li'); if(i===at)li.className='me';
     for(const v of [i+1+'위',r.n,fmt(r.t)]){const e=document.createElement('span');e.textContent=v;li.append(e)} return li}));
-  $('ranks').hidden=!(over||mode==='title'&&all.length);
+  $('ranks').hidden=!over; if(mode==='ranks')paintTop();
   if(over&&!all.length){const li=document.createElement('li');li.style.display='block';li.textContent='아직 기록이 없습니다. 첫 주인공이 되어 보세요.';$('rank').replaceChildren(li)}
 }
 /* Firebase: scores/<탈것>/<아이디> = {n:아이디, t:초, d:날짜}. 로그인 없이 REST로 읽고 쓴다 */
@@ -243,7 +255,16 @@ const wait=ms=>typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal
 async function fbLoad(){
   const parts=await Promise.all(Object.keys(RIDES).map(async v=>{const q=await fetch(fbUrl(v,'?orderBy="t"&limitToLast=200'),{signal:wait(9000)});if(!q.ok)throw Error('Firebase '+q.status);
     return Object.values(await q.json()||{}).filter(good).map(r=>({n:clean(r.n),t:r.t,v,u:'fb'}))}));
-  board=parts.flat().sort((a,b)=>b.t-a.t); shared='on'; paint();
+  uid='fb'; board=parts.flat().sort((a,b)=>b.t-a.t); shared='on'; paint();
+}
+/* 랭킹 화면: 탈것 세 종류의 1~5위를 나란히 */
+function paintTop(){
+  $('say').textContent=shared==='on'?'탈것별 1위부터 5위까지입니다.':shared==='wait'?'순위를 불러오는 중입니다.':'전체 순위에 연결되지 않아 이 브라우저의 기록을 보여드립니다.';
+  $('cols').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{
+    const box=document.createElement('section'),i=new Image(),h=document.createElement('h2'),ol=document.createElement('ol'),list=rows(k);
+    i.alt='';i.src=pics[k];h.textContent=v.tab;
+    for(let n=0;n<5;n++){const li=document.createElement('li'),x=list[n];for(const c of [n+1+'위',x?x.n:'-',x?fmt(x.t):'']){const e=document.createElement('span');e.textContent=c;li.append(e)}ol.append(li)}
+    box.append(i,h,ol);return box}));
 }
 async function connect(){
   if(cloud)return fbLoad().catch(e=>{console.warn(e);if(shared!=='on'){shared='off';paint()}});
@@ -312,8 +333,8 @@ $('save').onsubmit=e=>{e.preventDefault();submit()};
 try{$('nick').value=localStorage.getItem(KEY+'-nick')||''}catch(e){}
 let overAt=0;
 function screen(m){ const h=(id,on)=>{$(id).hidden=!on};
-  h('head',m!=='over');h('keys',m!=='over');h('score',m==='over');h('save',m==='over');h('swap',m==='over');h('pick',m==='title');if(m==='pause')h('ranks',false);
-  $('card').classList.toggle('wide',m==='title'); }
+  h('head',m!=='over');h('keys',m==='title'||m==='pause');h('show',m==='title');h('top',m==='ranks');h('go',m!=='ranks');h('score',m==='over');h('save',m==='over');h('swap',m!=='title');h('pick',m==='title');if(m==='pause')h('ranks',false);
+  $('card').classList.toggle('wide',m==='title'||m==='ranks'); }
 function choose(k){ if(!RIDES[k])return; ride=k; V=RIDES[k]; tab=k; try{localStorage.setItem('space-jump-car-ride',k)}catch(e){}
   for(const b of $('pick').children)b.setAttribute('aria-checked',b.dataset.v===k); useModel(); if(mode==='title'){reset();paint()} best(); }
 function toTitle(){ mode='title'; note(''); $('head').textContent='우주 점프카'; $('say').textContent='탈것을 고르고, 발판에서 떨어지지 말고 최대한 오래 달리세요. 순위는 탈것마다 따로 매깁니다.'; $('go').textContent='출발 (스페이스)'; screen('title'); choose(ride); $('cover').scrollTop=0; $('nick').blur(); }
@@ -321,7 +342,8 @@ function picks(){
   $('pick').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button'),i=new Image(),n=document.createElement('b'),d=document.createElement('span');
     b.type='button';b.dataset.v=k;b.setAttribute('role','radio');i.alt='';i.src=pics[k];n.textContent=v.name;d.textContent=v.desc;b.append(i,n,d);b.onclick=()=>{choose(k);b.blur()};return b}));
   $('tabs').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{const b=document.createElement('button');b.type='button';b.dataset.v=k;b.textContent=v.tab;b.onclick=()=>{tab=k;paint()};return b}));
-  $('swap').onclick=toTitle;
+  $('swap').onclick=()=>{$('swap').blur();toTitle()};
+  $('show').onclick=()=>{$('show').blur();mode='ranks';$('head').textContent='랭킹';screen('ranks');$('cover').scrollTop=0;paint();if(cloud)connect();};
 }
 function start(){
   if(mode==='pause'){mode='play';$('head').textContent='우주 점프카';}
@@ -352,10 +374,11 @@ const MAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:
 function press(k,on){ if(k==='jump'&&on&&!keys.jump)car.buf=.13; keys[k]=on?1:0; }
 addEventListener('keydown',e=>{
   if(e.target===$('nick')||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.target.tagName==='BUTTON'&&mode==='over'&&e.target!==$('go')&&/Space|Enter/.test(e.code))return;
+  if(e.target.tagName==='BUTTON'&&e.target!==$('go')&&!$('pick').contains(e.target)&&/Space|Enter/.test(e.code))return;
   const k=MAP[e.code]; if(k)e.preventDefault();
   if(e.repeat)return;
   if((e.code==='Space'||e.code==='Enter')&&!$('go').disabled&&['title','over','pause'].includes(mode)){e.preventDefault();start();return;}
+  if(e.code==='Escape'&&mode==='ranks'){toTitle();return;}
   if(e.code==='Escape'||e.code==='KeyP'){mode==='pause'?start():pause();return;}
   if(e.code==='KeyM'){$('mute').click();return;}
   if(mode==='title'){const o=Object.keys(RIDES),n=/^(Digit|Numpad)([123])$/.exec(e.code);if(n)choose(o[n[2]-1]);else if(k==='left'||k==='right')choose(o[(o.indexOf(ride)+(k==='left'?2:1))%3]);return;}
@@ -499,7 +522,7 @@ function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let fast=0,camX=0,camY=0,prev=0,acc=0,wall=0;
 function draw(dt){
-  wall+=dt; const moving=mode==='play'?speedAt(t)+(boost>0?BOOST*V.speed:0):mode==='title'||mode==='over'?5:mode==='dead'?4:0;
+  wall+=dt; const moving=mode==='play'?speedAt(t)+(boost>0?BOOST*V.speed:0):mode==='title'||mode==='over'||mode==='ranks'?5:mode==='dead'?4:0;
   for(const p of plats){ if(!p.g)continue; p.dip*=Math.exp(-dt*7); p.g.position.set(cx(p),p.y-(car.on===p?0:p.dip),-((p.z0+p.z1)/2-scroll));
     const i=p.it; if(i&&i.g){ i.g.visible=!i.hit; i.g.position.set(cx(p)+i.dx,p.y,-(i.z-scroll));
       if(i.kind==='boost'){i.g.children[0].rotation.y=wall*3.2;i.g.children[0].position.y=1.25+Math.sin(wall*4)*.12}
