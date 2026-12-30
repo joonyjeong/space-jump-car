@@ -72,6 +72,13 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #cols li:first-child{display:block;height:auto;border:0;text-align:center;color:var(--sun);padding-bottom:6px;font-size:16px}
 #cols li:first-child img{width:100%;height:96px}
 @media(max-width:620px){#card{padding:18px 14px}#cols{gap:6px}#cols section{padding:8px 6px}#cols li:not(:first-child) img{display:none}#cols li{grid-template-columns:24px 1fr}#cols li:first-child img{height:62px}}
+#acct{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 14px;padding:8px 8px 8px 14px;border-radius:14px;background:#124c56}
+#who{flex:1 1 180px;margin:0;font-size:14px;word-break:keep-all}
+#acct button{height:44px;padding:0 14px;border-radius:10px;background:#1f6673;font-size:17px}
+#acct #login{background:var(--ink);color:#0b2a30}
+#nform{flex:1 1 100%;display:flex;gap:8px}
+#nnew{flex:1;height:44px;border:2px solid var(--ink);border-radius:10px;background:var(--ink);color:#0b2a30;padding:0 12px;font:700 16px "Gothic A1","Malgun Gothic",sans-serif;user-select:text;-webkit-user-select:text}
+#card.wide #head,#card.wide #say{order:-2}#card.wide #say{margin:6px 0 10px}#card.wide #acct{order:-1;margin:0 0 12px}#card.wide #note{order:2;margin:10px 0 0}
 #more{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #stabs{display:flex;gap:8px;margin-bottom:12px}
 #stabs button{flex:1;height:44px;border-radius:12px;background:#124c56;font-size:19px}
@@ -126,6 +133,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 <form id="save" hidden><label for="nick">순위에 올릴 아이디 (12자까지)</label><input id="nick" maxlength="12" autocomplete="off" spellcheck="false"><button id="send">등록</button></form>
 <div id="ranks" hidden><h2 id="rtitle">순위</h2><div id="tabs" role="group" aria-label="탈것별 순위"></div><ol id="rank"></ol></div>
 <p id="note" role="status" hidden></p>
+<div id="acct" hidden><p id="who"></p><button id="login" type="button">구글로 로그인</button><button id="rename" type="button">아이디 변경</button><button id="logout" type="button">로그아웃</button>
+<form id="nform" hidden><input id="nnew" maxlength="12" autocomplete="off" spellcheck="false" aria-label="새 아이디 (12자까지)"><button id="nok">저장</button></form></div>
 <button id="go" disabled>불러오는 중</button>
 <div id="more" hidden><button id="show">랭킹 보기</button><button id="shop">상점</button></div>
 <div id="store" hidden>
@@ -146,6 +155,8 @@ const GRAV=32, JUMP=13, SIDE=10.5, PUSH=7, BRAKE=6;      // 중력, 점프력, �
 /* Firebase 실시간 데이터베이스 주소. 비워 두면 전체 순위 없이 브라우저에만 저장된다.
    예) 'https://내프로젝트-default-rtdb.asia-southeast1.firebasedatabase.app' */
 const FIREBASE_URL='https://space-jump-car-default-rtdb.asia-southeast1.firebasedatabase.app';
+/* 구글 로그인 설정 (Firebase 콘솔 > 프로젝트 설정 > 내 앱). 웹에 공개되는 값이고, 데이터 보호는 규칙이 맡는다 */
+const FIREBASE_APP={apiKey:'AIzaSyDAwMR96LBeFWvN8VojuquR8RNQAL2T0Sg',authDomain:'space-jump-car.firebaseapp.com',projectId:'space-jump-car',appId:'1:330052717167:web:2fd492da3530b2724f1b9a'};
 
 const SPEED0=22, SPEED_UP=46, SPEED_T=11;                // 시작 속도, 최대 추가 속도, 빨라지는 데 걸리는 시간
 const OFF_MIN=-2.5, OFF_MAX=9, AHEAD=170, HARD=5;                      // HARD: 작을수록 빨리 어려워짐
@@ -178,7 +189,8 @@ const readSkin=(k,v)=>{const a=typeof v==='string'?v.split('.'):[];return Object
 const WALLET='space-jump-car-wallet', wallet={coins:0,owned:[],wear:{}};
 try{const w=JSON.parse(localStorage.getItem(WALLET))||{};if(w.coins>0&&isFinite(w.coins))wallet.coins=Math.floor(w.coins);if(Array.isArray(w.owned))wallet.owned=w.owned.filter(x=>typeof x==='string');wallet.wear=w.wear||{}}catch(e){}
 for(const k in RIDES)wallet.wear[k]=readSkin(k,SLOTS.map(c=>wallet.wear[k]?.[c]).join('.'));
-const saveWallet=()=>{try{localStorage.setItem(WALLET,JSON.stringify(wallet))}catch(e){}};
+const saveWallet=()=>{ if(user)return syncWallet(); try{localStorage.setItem(WALLET,JSON.stringify(wallet))}catch(e){} };
+let user=null, token=async()=>'';                        // user: 로그인한 사람 {uid, nick}
 const has=(k,c,id)=>id==='base'||wallet.owned.includes(own(k,c,id));
 let got=0;                                               // 이번 판에 먹은 코인
 
@@ -291,12 +303,12 @@ const good=r=>r&&typeof r.t==='number'&&r.t>0&&r.t<3600&&clean(r.n);
 const note=m=>{$('note').textContent=m||'';$('note').hidden=!m};
 function rows(k=tab){ return (shared==='on'?board:ranks.map(r=>({n:clean(r.n)||'이름 없음',t:r.t,v:kindOf(r),u:'me',s:r.s}))).filter(r=>r.v===k); }
 function paint(){
-  const over=mode==='over', all=rows(), top=over?10:3, at=mine&&mine.v===tab?all.findIndex(r=>r.n===mine.n&&r.t===mine.t&&(shared!=='on'||r.u===uid)):-1;
+  const over=mode==='over', all=rows(), top=over?10:3, at=mine&&mine.v===tab?all.findIndex(r=>r.n===mine.n&&r.t===mine.t&&(shared!=='on'||r.u===(mine.u||uid))):-1;
   $('rtitle').textContent=(shared==='on'?'전체 순위':shared==='wait'?'순위 불러오는 중':'이 브라우저 순위')+(over?'':' · '+RIDES[tab].tab);
   $('tabs').hidden=!over; for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.v===tab);
   const list=all.slice(0,top).map((r,i)=>[r,i]); if(at>=top)list.push([all[at],at]);
   $('rank').replaceChildren(...list.map(([r,i])=>{const li=document.createElement('li'); if(i===at)li.className='me';
-    for(const v of [i+1+'위',r.n,fmt(r.t)]){const e=document.createElement('span');e.textContent=v;li.append(e)} return li}));
+    for(const v of [i+1+'위',r.n+(r.u?.[0]==='@'&&cloud?' ✓':''),fmt(r.t)]){const e=document.createElement('span');e.textContent=v;li.append(e)} return li}));
   $('ranks').hidden=!over; if(mode==='ranks')paintTop();
   if(over&&!all.length){const li=document.createElement('li');li.style.display='block';li.textContent='아직 기록이 없습니다. 첫 주인공이 되어 보세요.';$('rank').replaceChildren(li)}
 }
@@ -306,16 +318,76 @@ const fbKey=n=>encodeURIComponent(encodeURIComponent(n).replace(/\./g,'%2E'));
 const wait=ms=>typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
 async function fbLoad(){
   const parts=await Promise.all(Object.keys(RIDES).map(async v=>{const q=await fetch(fbUrl(v,'?orderBy="t"&limitToLast=200'),{signal:wait(9000)});if(!q.ok)throw Error('Firebase '+q.status);
-    return Object.values(await q.json()||{}).filter(good).map(r=>({n:clean(r.n),t:r.t,v,u:'fb',s:r.s}))}));
+    return Object.entries(await q.json()||{}).filter(([,r])=>good(r)).map(([k,r])=>({n:clean(r.n),t:r.t,v,u:k[0]==='@'?k:'fb',s:r.s}))}));
   uid='fb'; board=parts.flat().sort((a,b)=>b.t-a.t); shared='on'; paint();
+}
+/* ---------- 구글 로그인과 계정 저장 ----------
+   users/<uid> = {nick:아이디, wallet:'{"coins":…,"owned":[…],"wear":{…}}'} : 본인만 읽고 쓸 수 있다 */
+const userUrl=async p=>FIREBASE_URL.replace(/\/+$/,'')+'/users/'+user.uid+p+'.json?auth='+encodeURIComponent(await token());
+const copyOf=w=>JSON.parse(JSON.stringify({coins:w.coins,owned:w.owned,wear:w.wear}));
+function tidy(w){ const o={coins:0,owned:[],wear:{}}; if(w&&w.coins>0&&isFinite(w.coins))o.coins=Math.floor(w.coins);
+  if(Array.isArray(w?.owned))o.owned=[...new Set(w.owned.filter(x=>typeof x==='string'&&x.length<20))].slice(0,150);
+  for(const k in RIDES)o.wear[k]=readSkin(k,SLOTS.map(c=>w?.wear?.[k]?.[c]).join('.')); return o; }
+function setWallet(w){ wallet.coins=w.coins; wallet.owned=w.owned; wallet.wear=w.wear; dress(); }
+const LATE=WALLET+'-late'; let synced=null, syncing=null;  // synced: 마지막으로 계정과 맞춘 상태, LATE: 저장 못 한 변화
+const store=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, recall=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+async function readAccount(){ const q=await fetch(await userUrl(''),{signal:wait(9000)}); if(!q.ok)throw Error('Firebase '+q.status); const v=await q.json()||{}; let w=null; try{w=JSON.parse(v.wallet)}catch(e){} return{nick:clean(v.nick),wallet:w?tidy(w):null}; }
+async function writeAccount(p,v){ const q=await fetch(await userUrl(p),{method:'PUT',body:JSON.stringify(v),signal:wait(9000)}); if(!q.ok)throw Error('Firebase '+q.status); }
+/* 다른 기기에서 번 코인을 덮어쓰지 않도록, 계정의 현재 값에 이 기기의 변화만 더한다 */
+function syncWallet(){
+  if(!user||!synced)return; const now=copyOf(wallet); if(JSON.stringify(now)===JSON.stringify(synced))return;
+  store(LATE,{uid:user.uid,add:now.coins-synced.coins,owned:now.owned,wear:now.wear});
+  if(syncing)return; const who=user;
+  syncing=(async()=>{ const cur=(await readAccount()).wallet||tidy(null); if(user!==who)return;
+    const next=tidy({coins:cur.coins+now.coins-synced.coins,owned:cur.owned.concat(now.owned),wear:now.wear}); await writeAccount('/wallet',JSON.stringify(next)); if(user!==who)return;
+    const later=wallet.coins-now.coins, moved=JSON.stringify(wallet.wear)!==JSON.stringify(now.wear)?wallet.wear:next.wear;
+    synced=copyOf(next); store(LATE,null); setWallet({coins:next.coins+later,owned:[...new Set(next.owned.concat(wallet.owned))],wear:JSON.parse(JSON.stringify(moved))}); refresh();
+  })().catch(e=>console.warn(e)).finally(()=>{syncing=null; if(user===who&&synced&&!recall(LATE))syncWallet();});
+}
+function refresh(){ account(); if(mode==='title'){$('shop').textContent='상점 · 코인 '+wallet.coins+'개';for(const b of $('pick').children)b.querySelector('img').src=pic(b.dataset.v,wallet.wear[b.dataset.v])} if(mode==='shop')paintShop(); }
+function account(){
+  const can=cloud&&!!FIREBASE_APP; $('acct').hidden=!can||!(mode==='title'||mode==='over'||mode==='shop'); if(!can)return;
+  $('login').hidden=!!user; $('logout').hidden=$('rename').hidden=!user||mode!=='title'; if(!user||mode!=='title')$('nform').hidden=true;
+  $('who').textContent=user?(user.nick?user.nick+' 님으로 로그인했습니다.':'로그인했습니다. 첫 기록을 등록할 때 아이디를 정하세요.'):wallet.coins||wallet.owned.length?'게스트입니다. 로그인하면 코인 '+wallet.coins+'개와 스킨이 계정에 안전하게 저장됩니다.':'게스트로 플레이 중입니다. 로그인하면 코인과 스킨이 계정에 저장됩니다.';
+}
+async function enter(u){
+  if(user?.uid===u.uid)return; const me={uid:u.uid,nick:''}; token=()=>u.getIdToken(); user=me; synced=null; const guest=copyOf(wallet);
+  try{
+    const a=await readAccount(); if(user!==me)return; const base=a.wallet||tidy(null), late=recall(LATE), extra=late?.uid===u.uid?late:null;
+    // 게스트로 모은 코인과 스킨을 계정으로 옮긴다
+    const next=tidy({coins:base.coins+guest.coins+(extra?extra.add||0:0),owned:base.owned.concat(guest.owned,extra?.owned||[]),wear:extra?.wear||(a.wallet?base.wear:guest.wear)});
+    if(!a.wallet||JSON.stringify(next)!==JSON.stringify(base))await writeAccount('/wallet',JSON.stringify(next));
+    if(user!==me)return; const more=Math.max(0,wallet.coins-guest.coins);
+    store(WALLET,null); store(LATE,null); synced=copyOf(next); me.nick=a.nick; setWallet({...copyOf(next),coins:next.coins+more}); if(me.nick)$('nick').value=me.nick;
+    if(mode!=='play')note(guest.coins||guest.owned.length?'게스트로 모은 코인과 스킨을 계정으로 옮겼습니다.':''); refresh();
+  }catch(e){ console.warn(e); if(user===me){user=null;synced=null;token=async()=>'';firebase.auth().signOut().catch(()=>{});note('계정 정보를 불러오지 못해 게스트로 계속합니다. Firebase 규칙이 새 것으로 게시됐는지 확인해 주세요.');account()} }
+}
+function leave(){ if(!user)return; user=null; synced=null; token=async()=>''; setWallet(tidy(recall(WALLET))); refresh(); }
+const script=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>no(Error('load '+u));document.head.append(e)});
+let sdk=null;
+function loadLogin(){ return sdk=sdk||(async()=>{ const v='https://www.gstatic.com/firebasejs/10.12.2/firebase-'; await script(v+'app-compat.js'); await script(v+'auth-compat.js'); firebase.initializeApp(FIREBASE_APP); firebase.auth().languageCode='ko'; firebase.auth().onAuthStateChanged(u=>u?enter(u):leave()); })().catch(e=>{sdk=null;throw e}); }
+async function login(){
+  if(/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent))return note('이 앱 안에서는 구글 로그인이 막혀 있습니다. 메뉴에서 크롬이나 사파리로 열어 주세요.');
+  note(''); $('login').disabled=true;
+  try{ await loadLogin(); const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'}); await firebase.auth().signInWithPopup(p); }
+  catch(e){ console.warn(e); const c=e?.code||''; if(!/popup-closed|cancelled-popup/.test(c))note(c==='auth/popup-blocked'?'로그인 창이 막혔습니다. 주소창 옆에서 팝업을 허용한 뒤 다시 눌러 주세요.':c==='auth/unauthorized-domain'?'이 주소가 Firebase의 승인된 도메인에 없습니다.':c==='auth/operation-not-allowed'?'Firebase에서 Google 로그인이 켜져 있지 않습니다.':'로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'+(c?' ('+c+')':'')); }
+  $('login').disabled=false;
+}
+async function saveNick(n){ if(!user||!n||user.nick===n)return; const me=user; await writeAccount('/nick',n); me.nick=n; account(); }
+function setupLogin(){
+  if(!cloud||!FIREBASE_APP)return; $('login').onclick=()=>{$('login').blur();login()};
+  $('logout').onclick=async()=>{$('logout').blur();syncWallet();if(syncing)await syncing;if(recall(LATE))return note('마지막 코인을 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');note('');firebase.auth().signOut()};
+  $('rename').onclick=()=>{$('nform').hidden=!$('nform').hidden;$('nnew').value=user?.nick||'';if(!$('nform').hidden)$('nnew').focus()};
+  $('nform').onsubmit=async e=>{e.preventDefault();const n=clean($('nnew').value);if(!n)return note('아이디를 입력해 주세요.');try{await saveNick(n);$('nick').value=n;$('nform').hidden=true;note('아이디를 바꿨습니다. 순위에는 다음 최고 기록부터 새 아이디로 나옵니다.')}catch(x){console.warn(x);note('아이디를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.')}};
+  account(); loadLogin().catch(e=>console.warn(e));
 }
 /* 랭킹 화면: 탈것 세 종류의 1~5위를 나란히 */
 function paintTop(){
-  $('say').textContent=shared==='on'?'탈것별 1위부터 5위까지입니다.':shared==='wait'?'순위를 불러오는 중입니다.':'전체 순위에 연결되지 않아 이 브라우저의 기록을 보여드립니다.';
+  $('say').textContent=shared==='on'?'탈것별 1위부터 5위까지입니다.'+(cloud&&FIREBASE_APP?' ✓ 표시는 로그인한 사람입니다.':''):shared==='wait'?'순위를 불러오는 중입니다.':'전체 순위에 연결되지 않아 이 브라우저의 기록을 보여드립니다.';
   $('cols').replaceChildren(...Object.entries(RIDES).map(([k,v])=>{
     const box=document.createElement('section'),h=document.createElement('h2'),ol=document.createElement('ol'),list=rows(k); h.textContent=v.tab;
     for(let n=0;n<5;n++){const li=document.createElement('li'),x=list[n],no=document.createElement('span'),i=new Image(),t=document.createElement('div'),a=document.createElement('b'),e=document.createElement('em');
-      no.textContent=n+1+'위';i.alt='';if(x||!n)i.src=pic(k,readSkin(k,x?.s));else i.style.visibility='hidden';if(!x&&!n)i.style.opacity=.3;a.textContent=x?(n?'':'1위 ')+x.n:n?'-':'1위 비어 있음';e.textContent=x?fmt(x.t):'';t.append(a,e);n?li.append(no,i,t):li.append(i,t);ol.append(li)}
+      no.textContent=n+1+'위';i.alt='';if(x||!n)i.src=pic(k,readSkin(k,x?.s));else i.style.visibility='hidden';if(!x&&!n)i.style.opacity=.3;a.textContent=x?(n?'':'1위 ')+x.n+(x.u?.[0]==='@'&&cloud?' ✓':''):n?'-':'1위 비어 있음';e.textContent=x?fmt(x.t):'';t.append(a,e);n?li.append(no,i,t):li.append(i,t);ol.append(li)}
     box.append(h,ol);return box}));
 }
 /* ---------- 상점 ---------- */
@@ -362,6 +434,7 @@ function finish(){
   $('send').disabled=false;
   $('score').textContent=fmt(t); $('say').textContent=V.name+(first?', 내 최고 기록입니다!':', 내 최고 기록은 '+fmt(myBest().t)+'입니다.')+(got?' 코인 '+got+'개를 얻어 모두 '+wallet.coins+'개입니다.':'');
   $('go').textContent='다시 달리기'; $('cover').hidden=false; $('cover').scrollTop=0; $('pad').hidden=true; overAt=performance.now(); paint();
+  if(cloud&&user?.nick){$('nick').value=user.nick;$('save').hidden=true;submit();}   // 로그인한 사람은 내 아이디로 자동 등록
   setTimeout(()=>{if(mode==='over'&&!sent){$('nick').focus({preventScroll:true});$('nick').select()}},350);
 }
 let last_=null;
@@ -373,13 +446,15 @@ async function submit(){
   try{localStorage.setItem(KEY+'-nick',n)}catch(e){}
   run.n=n; keep(); let msg='', shown={n,t:run.t,v:run.v};
   if(cloud){
+    const me=user, key=me?'@'+me.uid:fbKey(n); shown.u=me?key:'fb';
     try{
-      const q=await fetch(fbUrl(run.v+'/'+fbKey(n)),{signal:wait(9000)}); if(!q.ok)throw Error('Firebase '+q.status);
+      if(me)await saveNick(n);
+      const at=fbUrl(run.v+'/'+key), auth=me?'?auth='+encodeURIComponent(await token()):'', q=await fetch(at+auth,{signal:wait(9000)}); if(!q.ok)throw Error('Firebase '+q.status);
       const had=await q.json();
-      if(good(had)&&had.t>=run.t){shown={n,t:had.t,v:run.v};msg=n+' 아이디의 최고 기록 '+fmt(had.t)+'이 유지됩니다.'}
-      else{const put=b=>fetch(fbUrl(run.v+'/'+fbKey(n)),{method:'PUT',body:JSON.stringify(b),signal:wait(9000)}); let w=await put({n,t:run.t,d:run.d,s:run.s}); if(!w.ok)w=await put({n,t:run.t,d:run.d}); if(!w.ok)throw Error('Firebase '+w.status)}
+      if(good(had)&&had.t>=run.t){shown={...shown,n:clean(had.n),t:had.t};msg=(me?'내':n+' 아이디의')+' 최고 기록 '+fmt(had.t)+'이 유지됩니다.'}
+      else{ const put=b=>fetch(at+auth,{method:'PUT',body:JSON.stringify(b),signal:wait(9000)}); let w=await put({n,t:run.t,d:run.d,s:run.s}); if(!w.ok)w=await put({n,t:run.t,d:run.d}); if(!w.ok)throw Error('Firebase '+w.status)}
       await fbLoad();
-    }catch(e){console.warn(e);if(last_===run&&mode==='over'){sent=false;$('send').disabled=false;note('등록하지 못했습니다. 잠시 후 등록을 다시 눌러 주세요.')}return}
+    }catch(e){console.warn(e);if(last_===run&&mode==='over'){sent=false;$('save').hidden=false;$('send').disabled=false;note('등록하지 못했습니다. 잠시 후 등록을 다시 눌러 주세요.')}return}
   }else   if(shared==='on'&&uid){
     try{
       const ref=db.doc('scores/'+uid), snap=await ref.get(), old=snap.exists?snap.data():{};
@@ -405,7 +480,7 @@ $('nick').onkeydown=e=>{if(e.code==='Space'&&!e.isComposing&&$('nick').selection
 $('save').onsubmit=e=>{e.preventDefault();submit()};
 try{$('nick').value=localStorage.getItem(KEY+'-nick')||''}catch(e){}
 let overAt=0;
-function screen(m){ const h=(id,on)=>{$(id).hidden=!on};
+function screen(m){ setTimeout(account,0); const h=(id,on)=>{$(id).hidden=!on};
   h('head',m!=='over');h('keys',m==='title'||m==='pause');h('more',m==='title');h('store',m==='shop');h('purse',m==='pause'||m==='over');h('top',m==='ranks');h('go',m!=='ranks'&&m!=='shop');h('score',m==='over');h('save',m==='over');h('swap',m!=='title');h('pick',m==='title');if(m==='pause')h('ranks',false);
   $('card').classList.toggle('wide',m==='title'||m==='ranks'||m==='shop'); }
 function choose(k){ if(!RIDES[k])return; ride=k; V=RIDES[k]; tab=k; try{localStorage.setItem('space-jump-car-ride',k)}catch(e){}
@@ -450,7 +525,7 @@ function toast(s){ $('toast').textContent=s; $('toast').hidden=false; clearTimeo
 const MAP={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'jump'};
 function press(k,on){ if(k==='jump'&&on&&!keys.jump)car.buf=.13; keys[k]=on?1:0; }
 addEventListener('keydown',e=>{
-  if(e.target===$('nick')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.target.tagName==='BUTTON'&&e.target!==$('go')&&!$('pick').contains(e.target)&&/Space|Enter/.test(e.code))return;
   const k=MAP[e.code]; if(k)e.preventDefault();
   if(e.repeat)return;
@@ -519,12 +594,12 @@ function makeRide(kind){
   const box=(x,y,z,w,h,d,m)=>{const o=put(boxG,m,x,y,z);o.scale.set(w,h,d);return o};
   const ext=(pts,w,m,b=.12)=>{const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const q=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:3});q.translate(0,0,-(w-2*b)/2);q.rotateY(Math.PI/2);return put(q,m,0,0,0)};
   const wheel=(x,z,rad,w,turn=0)=>{const o=new THREE.Group(),a=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,w,22),dark),b=new THREE.Mesh(new THREE.CylinderGeometry(rad*.5,rad*.5,w+.03,6),hub);a.rotation.z=b.rotation.z=Math.PI/2;o.add(a,b);o.position.set(x,rad,z);o.rotation.order='YXZ';o.userData.turn=turn;g.add(o);wheels.push(o)};
-  const flame=(x,y,z)=>{const f=put(new THREE.ConeGeometry(.17,.9,10),fire,x,y,z);f.rotation.x=Math.PI;flames.push(f)};
+  const flame=(x,y,z,k=1)=>{const f=put(new THREE.ConeGeometry(.2*k,1.15*k,12),fire,x,y,z+.5*k);f.rotation.x=Math.PI/2+.45;flames.push(f)};   // 뒤쪽 아래로 뿜어 카메라에서 보인다
   if(kind==='car'){
     ext([[-1.15,.38],[1.2,.38],[1.22,.72],[.65,.86],[-1.1,.9],[-1.2,.7]],1.6,red);
     ext([[-.95,.95],[.55,.95],[.2,1.38],[-.72,1.38]],1.3,glass,.08);
     box(0,1.5,.26,1.24,.13,.98,cream); box(0,.42,1.32,1.62,.17,.16,chrome); box(0,.42,-1.36,1.62,.17,.16,chrome); box(0,.68,1.33,.5,.2,.03,cream);
-    for(const s of [-1,1]){ box(s*.56,.72,1.32,.3,.2,.05,tail); box(s*.52,.68,-1.34,.3,.2,.05,lamp); box(s*.48,1.14,1.12,.09,.36,.09,red); flame(s*.5,-.1,.3); for(const z of [-.78,.78])wheel(s*.78,z,.36,.3); }
+    for(const s of [-1,1]){ box(s*.56,.72,1.32,.3,.2,.05,tail); box(s*.52,.68,-1.34,.3,.2,.05,lamp); box(s*.48,1.14,1.12,.09,.36,.09,red); flame(s*.42,.2,1.36); for(const z of [-.78,.78])wheel(s*.78,z,.36,.3); }
     box(0,1.34,1.14,1.6,.08,.36,red);
     const board=put(new THREE.SphereGeometry(1,24,12),lam(0x5fd0a5),0,1.66,.1); board.scale.set(.36,.07,1.3); deco.surf=[board,box(0,1.72,.1,.07,.03,2.2,cream)];
     deco.taxi=[box(0,1.72,.2,.72,.26,.3,new THREE.MeshLambertMaterial({color:0xffd766,emissive:0x8a5a00})),box(0,1.72,.2,.74,.07,.32,dark),box(-.81,.74,0,.04,.1,2,dark),box(.81,.74,0,.04,.1,2,dark)];
@@ -537,7 +612,7 @@ function makeRide(kind){
     for(const s of [-1,1]){ const f=box(s*.13,.72,-.95,.06,.75,.08,chrome); f.rotation.x=-.25;
       const p=put(new THREE.CylinderGeometry(.08,.11,1,12),chrome,s*.27,.42,.75); p.rotation.x=Math.PI/2-.12;
       const a=box(s*.36,1.42,-.3,.14,.14,.75,suit); a.rotation.x=.35; box(s*.38,1.27,-.68,.13,.13,.16,skin);
-      const l=box(s*.27,.92,.05,.17,.2,.72,suit); l.rotation.x=-.2; box(s*.27,.55,-.15,.16,.5,.18,suit); box(s*.27,.3,-.2,.17,.13,.32,dark); flame(s*.27,.05,.6); }
+      const l=box(s*.27,.92,.05,.17,.2,.72,suit); l.rotation.x=-.2; box(s*.27,.55,-.15,.16,.5,.18,suit); box(s*.27,.3,-.2,.17,.13,.32,dark); flame(s*.27,.36,1.2,.85); }
     box(0,1.24,-.74,.95,.06,.06,dark);
     const t=box(0,1.38,.22,.52,.75,.32,suit); t.rotation.x=-.22;
     put(new THREE.SphereGeometry(.3,22,16),red,0,1.98,.05); box(0,1.98,-.18,.42,.17,.2,dark); box(0,2.12,.06,.1,.32,.5,cream);
@@ -554,7 +629,7 @@ function makeRide(kind){
     const cargo=put(boxG,[cream,cream,roof,cream,sign,cream],0,1.55,.65); cargo.scale.set(2.05,1.75,3);
     box(0,.6,.3,1.5,.2,3.9,dark); ext([[1.0,.55],[2.2,.55],[2.2,1.25],[1.9,2.05],[1.0,2.05]],1.95,blue,.1);
     box(0,1.62,-2.12,1.6,.5,.1,glass).rotation.x=-.4; box(0,.5,-2.32,2,.24,.14,chrome); box(0,.5,2.2,2.0,.2,.12,chrome);
-    for(const s of [-1,1]){ box(s*.8,.52,2.28,.3,.15,.05,tail); box(s*.72,.85,-2.3,.34,.2,.06,lamp); box(s*1.14,1.6,-1.9,.12,.4,.1,dark); flame(s*.6,.1,1); wheel(s*.88,-1.55,.42,.34,1); wheel(s*.88,.95,.42,.34); wheel(s*.88,1.75,.42,.34); }
+    for(const s of [-1,1]){ box(s*.8,.52,2.28,.3,.15,.05,tail); box(s*.72,.85,-2.3,.34,.2,.06,lamp); box(s*1.14,1.6,-1.9,.12,.4,.1,dark); flame(s*.55,.28,2.2,1.35); wheel(s*.88,-1.55,.42,.34,1); wheel(s*.88,.95,.42,.34); wheel(s*.88,1.75,.42,.34); }
   }
   const base=paint.color.getHex(); let rainbow=false;
   const wear=q=>{ const c=item(kind,'c',q.c),d=item(kind,'d',q.d)[0];
@@ -570,7 +645,7 @@ function pic(k,q){
   if(!studio){ const cv=document.createElement('canvas'),r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true}),s=new THREE.Scene(); r.setPixelRatio(1); r.setSize(420,280,false); r.setClearColor(0,0);
     s.add(new THREE.HemisphereLight(0xeafcff,0x2a5a62,2.2)); const l=new THREE.DirectionalLight(0xfff0d8,2.4); l.position.set(-3,8,6); s.add(l);
     studio={r,s,c:new THREE.PerspectiveCamera(30,1.5,.1,50),m:{}}; for(const n in RIDES){const m=studio.m[n]=makeRide(n);m.g.visible=false;s.add(m.g)} }
-  const m=studio.m[k], far={car:6.3,bike:6.6,truck:9.6}[k], y={car:.88,bike:1.18,truck:1.2}[k]; m.wear(readSkin(k,skinText(k,q))); m.g.visible=true; for(const f of m.flames)f.visible=!!q?.showFire;
+  const m=studio.m[k], fire=!!q?.showFire, far={car:6.3,bike:6.6,truck:9.6}[k]*(fire?1.12:1), y={car:.88,bike:1.18,truck:1.2}[k]-(fire?.35:0); m.wear(readSkin(k,skinText(k,q))); m.g.visible=true; m.flames.forEach((f,n)=>{f.visible=!!q?.showFire;const own=f.userData.own=f.userData.own||f.material;f.material=q?.f==='rainbow'?new THREE.MeshBasicMaterial({color:n?0x4db4e6:0xff5a8a}):own});
   studio.c.position.set(-far*.55,y+far*.38,far*.75); studio.c.lookAt(0,y,0); studio.r.render(studio.s,studio.c); const u=studio.r.domElement.toDataURL('image/png'); m.g.visible=false; if(!q?.showFire)shots[id]=u; return u;
 }
 function dress(){ if(R)for(const k in models)models[k].wear(wallet.wear[k]); }
@@ -632,7 +707,7 @@ function draw(dt){
   body.scale.set(1+car.squash*.4,1-car.squash,1+car.squash*.3);
   carG.visible=mode!=='over';
   for(const w of wheels){w.rotation.x-=moving*dt*2.6;if(w.userData.turn)w.rotation.y=mode==='play'?-pull*.4+Math.sin(wall*9)*.06:0}
-  for(const f of flames){f.visible=mode==='play'&&(boost>0||!car.on&&car.vy>2);f.scale.y=.7+Math.sin(wall*60)*.25}
+  for(const f of flames){f.visible=mode==='play'&&(boost>0||!car.on&&car.vy>-3);f.scale.y=1+Math.sin(wall*60)*.25}
   // 착지 위치를 알려주는 그림자
   let under=null; const z=scroll+car.off;
   for(const p of plats)if(z>p.z0&&z<p.z1&&Math.abs(car.x-cx(p))<p.w/2&&p.y<=car.y+.1)under=p;
@@ -653,7 +728,7 @@ function frame(now){
   draw(dt); requestAnimationFrame(frame);
 }
 try{
-  build(); picks(); reset(); toTitle(); $('go').disabled=false; requestAnimationFrame(frame);
+  build(); picks(); reset(); toTitle(); setupLogin(); $('go').disabled=false; requestAnimationFrame(frame);
 }catch(e){ console.error(e); $('go').hidden=true; $('say').textContent='3D 화면을 열지 못했습니다. 새로고침하거나 브라우저의 하드웨어 가속(WebGL)을 켠 뒤 다시 시도해 주세요.'; }
 window.__game={wallet,choose,step,car,keys,press,cx,speedAt,get s(){return{mode,t,scroll,plats,last}}};
 }
